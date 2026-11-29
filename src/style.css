@@ -123,3 +123,4 @@ textarea.inp{height:auto;min-height:70px;padding:10px 14px}
 @media(min-width:900px){.two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px}.nav{max-width:640px;left:50%;transform:translateX(-50%)}}
 @media(max-width:380px){.moy{grid-template-columns:repeat(2,minmax(0,1fr))}.acts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .inp svg{width:20px;height:20px;flex:none}
+.btn svg{width:20px;height:20px;flex:none}

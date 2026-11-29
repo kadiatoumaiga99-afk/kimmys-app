@@ -184,7 +184,12 @@ function Catalogue() {
             <input className="inp" style={{ flex: 1 }} inputMode="decimal" value={e.quantite} onChange={x => setEd({ ...ed, emb: ed.emb.map((y, j) => j === i ? { ...y, quantite: x.target.value } : y) })} aria-label="Quantité" />
             <button className="x" onClick={() => setEd({ ...ed, emb: ed.emb.filter((_, j) => j !== i) })} aria-label="Supprimer">×</button></div></div>))}
         <button className="btn sm o" onClick={() => setEd({ ...ed, emb: [...ed.emb, { emballage_id: '', quantite: '1' }] })}>+ Emballage</button>
-        <label className="f">Photo</label><input className="inp" type="file" accept="image/*" style={{ paddingTop: 11 }} onChange={e => setPhoto(e.target.files[0] || null)} />
+        {(() => { const c = ed.emb.reduce((t, e) => t + toNum(e.quantite) * (+ref.emballages.find(m => m.id === +e.emballage_id)?.dernier_prix_unitaire || 0), 0)
+          return c > 0 && <div className="line"><span className="muted">Coût des emballages par box</span><b>{F(c)}</b></div> })()}
+        <label className="f">Photo de la box</label>
+        {(photo || ref.urls[ed.photo_path]) && <img src={photo ? URL.createObjectURL(photo) : ref.urls[ed.photo_path]} alt="" style={{ width: '100%', maxWidth: 260, aspectRatio: '4/3', objectFit: 'cover', borderRadius: 14, display: 'block', marginBottom: 8 }} />}
+        <label className="btn o" style={{ marginTop: 0, cursor: 'pointer' }}><Ico n="cam" c="var(--choc)" />{photo || ed.photo_path ? 'Changer la photo' : 'Ajouter une photo'}
+          <input type="file" accept="image/*" hidden onChange={e => setPhoto(e.target.files[0] || null)} /></label>
         <label className="line" style={{ justifyContent: 'flex-start', gap: 10, marginTop: 10 }}><input type="checkbox" checked={ed.actif} onChange={e => setEd({ ...ed, actif: e.target.checked })} style={{ width: 22, height: 22 }} /> En vente</label>
         <button className="btn" disabled={busy || !ed.nom.trim() || !toInt(ed.prix)} onClick={go}>Enregistrer</button>
         <button className="btn o" onClick={() => setEd(null)}>Annuler</button>

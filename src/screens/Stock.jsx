@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import api from '../api.js'
 import { useApp } from '../App.jsx'
-import { N, Top, Sheet, Chips, Photo, toNum, compresser } from '../util.jsx'
+import { N, Ico, Top, Sheet, Chips, Photo, toNum, compresser } from '../util.jsx'
 
 const ONGLETS = [['emballage', 'Emballages'], ['ingredient', 'Ingrédients'], ['energie', 'Énergie']]
 
@@ -37,7 +37,9 @@ export default function Stock() {
 }
 
 function ArticleSheet({ s, onClose, onDone }) {
-  const { reloadRef, toast } = useApp()
+  const { ref, admin, reloadRef, toast } = useApp()
+  const art = s.nouveau ? null : (s.genre === 'emballage' ? ref.emballages : ref.ingredients).find(x => x.id === s.id)
+  const [prix, setPrix] = useState(art?.dernier_prix_unitaire ? String(+art.dernier_prix_unitaire) : '')
   const [compte, setCompte] = useState('')
   const [seuil, setSeuil] = useState(s.nouveau ? '' : String(s.seuil_alerte).replace('.', ','))
   const [nom, setNom] = useState(s.nom || ''); const [unite, setUnite] = useState(s.unite || (s.genre === 'emballage' ? 'pièce' : 'kg'))
@@ -51,8 +53,9 @@ function ArticleSheet({ s, onClose, onDone }) {
       <label className="f" htmlFor="an">Nom</label><input className="inp" id="an" value={nom} onChange={e => setNom(e.target.value)} />
       <label className="f" htmlFor="au">Unité</label><input className="inp" id="au" value={unite} onChange={e => setUnite(e.target.value)} placeholder="pièce, kg, litre, paquet…" />
       <label className="f" htmlFor="as">Seuil d'alerte</label><input className="inp" id="as" inputMode="decimal" value={seuil} onChange={e => setSeuil(e.target.value)} />
+      {admin && <><label className="f" htmlFor="ap">Prix d'achat par {unite || 'unité'} (FCFA)</label><input className="inp" id="ap" inputMode="decimal" value={prix} onChange={e => setPrix(e.target.value)} /></>}
       <button className="btn" disabled={busy || !nom.trim()} onClick={() => run(async () => {
-        await api.ajouterArticle(genreTable, { nom: nom.trim(), unite, seuil_alerte: toNum(seuil), ...(genreTable === 'ingredient' ? { type: s.genre } : {}) }); await reloadRef()
+        await api.ajouterArticle(genreTable, { nom: nom.trim(), unite, seuil_alerte: toNum(seuil), ...(admin && toNum(prix) ? { dernier_prix_unitaire: toNum(prix) } : {}), ...(genreTable === 'ingredient' ? { type: s.genre } : {}) }); await reloadRef()
       }, 'Article ajouté')}>Ajouter</button>
       <button className="btn o" onClick={onClose}>Annuler</button>
     </Sheet>)
@@ -72,8 +75,14 @@ function ArticleSheet({ s, onClose, onDone }) {
       <label className="f" htmlFor="is">Seuil d'alerte</label>
       <div style={{ display: 'flex', gap: 8 }}><input className="inp" id="is" inputMode="decimal" value={seuil} onChange={e => setSeuil(e.target.value)} />
         <button className="btn sm o" style={{ width: 140, marginTop: 0, height: 48 }} disabled={busy} onClick={() => run(async () => { await api.majArticle(genreTable, s.id, { seuil_alerte: toNum(seuil) }); await reloadRef() }, 'Seuil modifié')}>Enregistrer</button></div>
+      {admin && <><label className="f" htmlFor="ipx">Prix d'achat par {s.unite} (FCFA)</label>
+        <div style={{ display: 'flex', gap: 8 }}><input className="inp" id="ipx" inputMode="decimal" value={prix} onChange={e => setPrix(e.target.value)} placeholder="ex. 150" />
+          <button className="btn sm o" style={{ width: 140, marginTop: 0, height: 48 }} disabled={busy || !toNum(prix)} onClick={() => run(async () => { await api.majArticle(genreTable, s.id, { dernier_prix_unitaire: toNum(prix) }); await reloadRef() }, 'Prix enregistré')}>Enregistrer</button></div>
+        <p className="muted" style={{ margin: '4px 0 0' }}>Mis à jour tout seul à chaque achat noté avec une quantité. Sert au coût de revient des box.</p></>}
       <label className="f" htmlFor="ip">Photo</label>
-      <input className="inp" id="ip" type="file" accept="image/*" style={{ paddingTop: 11 }} onChange={e => e.target.files[0] && photo(e.target.files[0])} />
+      {ref.urls[s.photo_path] && <img src={ref.urls[s.photo_path]} alt="" style={{ width: 120, height: 120, objectFit: 'cover', borderRadius: 14, display: 'block', marginBottom: 8 }} />}
+      <label className="btn o" style={{ marginTop: 0, cursor: 'pointer' }}><Ico n="cam" c="var(--choc)" />{s.photo_path ? 'Changer la photo' : 'Ajouter une photo'}
+        <input id="ip" type="file" accept="image/*" hidden onChange={e => e.target.files[0] && photo(e.target.files[0])} /></label>
       <button className="btn o" onClick={onClose}>Fermer</button>
     </Sheet>
   )
