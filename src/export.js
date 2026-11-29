@@ -1,0 +1,114 @@
+// Export Excel des « livrets » d'un mois : un onglet par livret.
+import api from './api.js'
+import { TYPES, moyenNom, MOYENS } from './util.jsx'
+
+export const LIVRETS = [['caisse', 'Caisse'], ['ventes', 'Ventes'], ['depenses', 'Dépenses'], ['production', 'Production'], ['stock', 'Stock']]
+
+const finMois = mois => { const [y, m] = mois.split('-').map(Number); return new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10) }
+const jour = iso => { const d = new Date(iso.length === 10 ? iso + 'T00:00:00Z' : iso); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())) }
+const hh = iso => iso.slice(11, 16).replace(':', ' h ')
+
+export async function exporterMois(mois, choix, ref) {
+  const XLSX = await import('xlsx')
+  const debut = mois + '-01', fin = finMois(mois)
+  const profils = await api.profils().catch(() => [])
+  const qui = id => profils.find(p => p.id === id)?.nom || ''
+  const cat = id => ref.categoriesDepense.find(c => c.id === id)?.nom || ''
+  const ev = id => ref.evenements.find(e => e.id === id)?.nom || ''
+  const prod = id => ref.produits.find(p => p.id === id)?.nom || ''
+  const wb = XLSX.utils.book_new()
+  const feuille = (nom, lignes, largeurs) => {
+    const ws = XLSX.utils.aoa_to_sheet(lignes, { cellDates: true })
+    ws['!cols'] = largeurs.map(w => ({ wch: w }))
+    Object.keys(ws).forEach(k => { if (ws[k] && ws[k].t === 'd') ws[k].z = 'dd/mm/yyyy' })
+    XLSX.utils.book_append_sheet(wb, ws, nom)
+  }
+  const titre = t => [[`Kimmy's · ${t} · ${new Date(debut + 'T00:00:00Z').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' })}`], []]
+
+  if (choix.includes('caisse')) {
+    const depuis = await api.mouvements(debut)                       // du début du mois à aujourd'hui
+    const soldes = await api.soldes()
+    const actifs = depuis.filter(m => !m.annule_le)
+    const mv = depuis.filter(m => m.date_heure < fin + 'T00:00:00Z').sort((a, b) => a.date_heure.localeCompare(b.date_heure))
+    const res = MOYENS.map(([m, l]) => {
+      const actuel = soldes.find(s => s.moyen === m)?.solde || 0
+      const debutSolde = actuel - actifs.filter(x => x.moyen === m).reduce((s, x) => s + x.montant, 0)
+      const duMois = actifs.filter(x => x.moyen === m && x.date_heure < fin + 'T00:00:00Z')
+      const ent = duMois.filter(x => x.montant > 0).reduce((s, x) => s + x.montant, 0)
+      const sor = -duMois.filter(x => x.montant < 0).reduce((s, x) => s + x.montant, 0)
+      return [l, debutSolde, ent, sor, debutSolde + ent - sor]
+    })
+    const tot = res.reduce((t, r) => t.map((v, i) => i ? v + r[i] : 'TOTAL'), ['TOTAL', 0, 0, 0, 0])
+    feuille('Caisse', [...titre('Livret de caisse'),
+      ['Moyen', 'Solde début de mois', 'Entrées', 'Sorties', 'Solde fin de mois'], ...res, tot, [],
+      ['Date', 'Heure', 'Type', 'Libellé', 'Catégorie', 'Moyen', 'Entrée', 'Sortie', 'Événement', 'Saisi par', 'Annulé'],
+      ...mv.map(m => [jour(m.date_heure), hh(m.date_heure), TYPES[m.type] || m.type, m.libelle || '', cat(m.categorie_id), moyenNom(m.moyen),
+        m.montant > 0 ? m.montant : '', m.montant < 0 ? -m.montant : '', ev(m.evenement_id), qui(m.created_by), m.annule_le ? 'Oui : ' + (m.motif_annulation || '') : ''])],
+      [12, 8, 20, 32, 20, 14, 12, 12, 18, 16, 20])
+  }
+
+  if (choix.includes('ventes')) {
+    const v = (await api.ventes(debut, fin)).sort((a, b) => a.created_at.localeCompare(b.created_at))
+    const ok = v.filter(x => !x.annule_le)
+    const parProduit = {}
+    ok.forEach(x => x.vente_lignes.forEach(l => { const p = (parProduit[l.produit_id] ||= [0, 0]); p[0] += l.quantite; p[1] += l.quantite * l.prix_unitaire }))
+    feuille('Ventes', [...titre('Livret des ventes'),
+      ['Date', 'Heure', 'Client', 'Produits', 'Nb articles', 'Remise', 'Total', 'Paiement', 'Mode', 'Livreur', 'Frais livraison (info)', 'Saisi par', 'Annulée'],
+      ...v.map(x => [jour(x.created_at), hh(x.created_at), x.client_nom || '', x.vente_lignes.map(l => `${l.quantite} × ${prod(l.produit_id)}`).join(', '),
+        x.vente_lignes.reduce((s, l) => s + l.quantite, 0), x.remise || '', x.total, x.vente_paiements.map(p => `${moyenNom(p.moyen)} ${p.montant}`).join(' + '),
+        x.mode === 'livraison' ? 'Livraison' : 'Retrait', ref.livreurs.find(l => l.id === x.livreur_id)?.nom || '', x.frais_livraison || '', qui(x.created_by), x.annule_le ? 'Oui : ' + (x.motif_annulation || '') : '']),
+      ['', '', '', 'TOTAL DU MOIS', ok.reduce((s, x) => s + x.vente_lignes.reduce((a, l) => a + l.quantite, 0), 0), '', ok.reduce((s, x) => s + x.total, 0)], [],
+      ['Produit', 'Quantité vendue', 'Montant'], ...Object.entries(parProduit).sort((a, b) => b[1][1] - a[1][1]).map(([id, [q, m]]) => [prod(+id), q, m])],
+      [12, 8, 20, 44, 10, 10, 12, 26, 10, 14, 12, 16, 18])
+  }
+
+  if (choix.includes('depenses')) {
+    const d = (await api.depenses(debut)).filter(x => x.date_jour < fin).sort((a, b) => a.created_at.localeCompare(b.created_at))
+    const ok = d.filter(x => !x.annule_le)
+    const parCat = {}; ok.forEach(x => (parCat[x.categorie_id] = (parCat[x.categorie_id] || 0) + x.montant))
+    feuille('Dépenses', [...titre('Livret des dépenses'),
+      ['Date', 'Libellé', 'Catégorie', 'Montant', 'Payé avec', 'Quantité', 'Fournisseur', 'Événement', 'Fiche production', 'Reçu photo', 'Saisi par', 'Annulée'],
+      ...d.map(x => [jour(x.date_jour), x.libelle, cat(x.categorie_id), x.montant, x.avance_id ? 'Avance du matin' : moyenNom(x.moyen), x.quantite ?? '',
+        ref.fournisseurs.find(f => f.id === x.fournisseur_id)?.nom || '', ev(x.evenement_id), x.production_id ? 'Oui' : '', x.justificatif_path ? 'Oui' : '', qui(x.created_by), x.annule_le ? 'Oui : ' + (x.motif_annulation || '') : '']),
+      ['', 'TOTAL DU MOIS', '', ok.reduce((s, x) => s + x.montant, 0)], [],
+      ['Catégorie', 'Total'], ...Object.entries(parCat).sort((a, b) => b[1] - a[1]).map(([c, m]) => [cat(+c), m])],
+      [12, 32, 24, 12, 16, 10, 16, 18, 14, 10, 16, 18])
+  }
+
+  if (choix.includes('production')) {
+    const p = (await api.productions(debut)).filter(x => x.date_jour < fin).sort((a, b) => a.created_at.localeCompare(b.created_at))
+    const ing = id => ref.ingredients.find(i => i.id === id)
+    const lignes = p.flatMap(x => (x.production_lignes.length ? x.production_lignes : [{}]).map((l, i) => [
+      i ? '' : jour(x.date_jour), i ? '' : x.libelle, i ? '' : (x.pieces ?? ''), i ? '' : (x.type === 'evenement' ? 'Événement' : 'Du jour'), i ? '' : ev(x.evenement_id), i ? '' : qui(x.created_by),
+      l.libelle || '', l.quantite ?? '', l.ingredient_id ? ing(l.ingredient_id)?.unite || '' : '', l.achete ? 'Acheté' : (l.libelle ? 'Stock' : ''), l.prix || '']))
+    feuille('Production', [...titre('Livret de production'),
+      ['Date', 'Fabriqué', 'Pièces', 'Type', 'Événement', 'Saisi par', 'Ingrédient / achat', 'Quantité', 'Unité', 'Origine', 'Prix payé'], ...lignes,
+      [], ['TOTAL', '', p.reduce((s, x) => s + (x.pieces || 0), 0), '', '', '', '', '', '', 'Achats', p.reduce((s, x) => s + x.production_lignes.reduce((a, l) => a + (l.achete ? l.prix || 0 : 0), 0), 0)]],
+      [12, 22, 8, 12, 18, 14, 24, 10, 10, 10, 12])
+  }
+
+  if (choix.includes('stock')) {
+    const [etat, mv] = await Promise.all([api.stock(), api.stockMouvements(debut, fin)])
+    const nom = s => s.ingredient_id ? ref.ingredients.find(i => i.id === s.ingredient_id)?.nom : ref.emballages.find(e => e.id === s.emballage_id)?.nom
+    const motifs = { achat: 'Achat', vente: 'Vente', production: 'Production', perte: 'Perte', inventaire: 'Inventaire', ajustement: 'Ajustement', annulation: 'Annulation' }
+    feuille('Stock', [...titre('Livret de stock'),
+      ['État actuel du stock'], ['Article', 'Genre', 'Quantité', 'Unité', "Seuil d'alerte", 'Alerte'],
+      ...etat.map(s => [s.nom, s.genre === 'emballage' ? 'Emballage' : s.genre === 'energie' ? 'Énergie' : 'Ingrédient', +s.quantite, s.unite, +s.seuil_alerte, s.alerte ? 'STOCK BAS' : '']), [],
+      ['Mouvements du mois'], ['Date', 'Heure', 'Article', 'Entrée', 'Sortie', 'Motif', 'Note', 'Saisi par'],
+      ...mv.sort((a, b) => a.date_heure.localeCompare(b.date_heure)).map(s => [jour(s.date_heure), hh(s.date_heure), nom(s) || '', s.quantite > 0 ? +s.quantite : '', s.quantite < 0 ? -s.quantite : '', motifs[s.motif] || s.motif, s.note || '', qui(s.created_by)])],
+      [26, 12, 10, 12, 12, 14, 26, 16])
+  }
+
+  const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array', cellDates: true })
+  return { blob: new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), nom: `Kimmys_livrets_${mois}.xlsx` }
+}
+
+// Sur iPhone : feuille de partage (Enregistrer dans Fichiers, WhatsApp…) ; sinon téléchargement classique
+export async function partagerFichier({ blob, nom }) {
+  const file = new File([blob], nom, { type: blob.type })
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: nom }); return } catch (e) { if (e.name === 'AbortError') return }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+}

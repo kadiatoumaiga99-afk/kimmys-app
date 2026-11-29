@@ -195,3 +195,5 @@ export async function evenements() {
   }))
 }
 export async function sauverEvenement(e) { admin() || deny(); if (e.id) Object.assign(db.evenements.find(x => x.id === e.id), e); else db.evenements.push({ ...e, id: id(), created_at: T() }) }
+
+export async function stockMouvements(debut, fin) { return wait(db.stock.filter(s => s.date_heure >= debut && s.date_heure < fin)) }

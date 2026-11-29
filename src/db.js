@@ -146,3 +146,8 @@ export async function sauverEvenement(e) {
   const { id, ...row } = e
   return id ? ok(await sb.from('evenements').update(row).eq('id', id)) : ok(await sb.from('evenements').insert(row))
 }
+
+// --- Historique (exports) ---------------------------------------------------
+export async function stockMouvements(debut, fin) {
+  return ok(await sb.from('stock_mouvements').select('*').gte('date_heure', debut + 'T00:00:00Z').lt('date_heure', fin + 'T00:00:00Z').order('date_heure'))
+}

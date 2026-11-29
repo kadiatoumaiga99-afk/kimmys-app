@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from 'react'
 import api from '../api.js'
 import { useApp } from '../App.jsx'
+import { exporterMois, partagerFichier, LIVRETS } from '../export.js'
 import { F, N, Ico, Top, Sheet, Chips, Photo, ROLES, moyenNom, toInt, toNum, today, heure, dateCourte, compresser } from '../util.jsx'
 
 export default function Plus() {
   const { sous, admin, me } = useApp()
-  const pages = { ventes: Ventes, depenses: Depenses, evenements: Evenements, catalogue: Catalogue, livreurs: Livreurs, equipe: Equipe }
+  const pages = { exports: Exports, ventes: Ventes, depenses: Depenses, evenements: Evenements, catalogue: Catalogue, livreurs: Livreurs, equipe: Equipe }
   if (pages[sous]) { const P = pages[sous]; return <P /> }
   const T = [['ventes', 'list', 'Ventes', 'Historique, annulation'], ['depenses', 'down', 'Dépenses', admin ? 'Toutes les dépenses' : 'Mes dépenses'],
-    ...(admin ? [['evenements', 'cal', 'Événements', 'Acomptes, soldes, marge'], ['catalogue', 'tag', 'Catalogue', 'Produits, prix, photos'], ['livreurs', 'bike', 'Livreurs', 'Liste des livreurs'], ['equipe', 'users', 'Équipe', 'Rôles et accès']] : [])]
+    ...(admin ? [['exports', 'inv', 'Exports Excel', 'Livrets du mois'], ['evenements', 'cal', 'Événements', 'Acomptes, soldes, marge'], ['catalogue', 'tag', 'Catalogue', 'Produits, prix, photos'], ['livreurs', 'bike', 'Livreurs', 'Liste des livreurs'], ['equipe', 'users', 'Équipe', 'Rôles et accès']] : [])]
   return (
     <section>
       <Top titre="Menu" sous={`${me.nom} · ${ROLES[me.role]}`} />
@@ -225,6 +226,34 @@ function Equipe() {
           {p.id !== me.id && <button className="lnk" style={{ marginTop: 8 }} onClick={() => maj(p.id, { actif: !p.actif })}>{p.actif ? 'Bloquer l\'accès' : 'Rendre l\'accès'}</button>}
         </div>))}</div>
       <p className="muted">Gérante et comptable voient tout ; seule la comptable sort l'argent de la caisse. Stock : ventes, stock, production et ses propres dépenses, sans la caisse ni les marges. Pour créer un nouveau compte : Supabase &gt; Authentication &gt; Users (identifiant prénom@kimmys.app).</p>
+    </section>
+  )
+}
+
+function Exports() {
+  const { ref, toast } = useApp()
+  const [mois, setMois] = useState(today().slice(0, 7))
+  const [choix, setChoix] = useState(LIVRETS.map(l => l[0]))
+  const [busy, setBusy] = useState(false)
+  const bascule = k => setChoix(c => c.includes(k) ? c.filter(x => x !== k) : [...c, k])
+  const go = async () => {
+    setBusy(true)
+    try { const f = await exporterMois(mois, choix, ref); await partagerFichier(f); toast('Fichier Excel prêt : ' + f.nom) }
+    catch (e) { toast(e.message, true) } finally { setBusy(false) }
+  }
+  return (
+    <section>
+      <Top titre="Exports Excel" sous="Tout l'historique est gardé : choisissez un mois" />
+      <label className="f" htmlFor="mo">Mois</label>
+      <input className="inp" id="mo" type="month" value={mois} max={today().slice(0, 7)} onChange={e => e.target.value && setMois(e.target.value)} />
+      <label className="f">Livrets à mettre dans le fichier</label>
+      <div className="chips">{LIVRETS.map(([k, l]) => <button key={k} className={'chip' + (choix.includes(k) ? ' on' : '')} onClick={() => bascule(k)}>{choix.includes(k) ? '✓ ' : ''}{l}</button>)}</div>
+      <button className="btn" disabled={busy || !choix.length} onClick={go}>{busy ? 'Préparation…' : 'Télécharger le fichier Excel'}</button>
+      <div className="card" style={{ marginTop: 16 }}>
+        <b>Dans le fichier</b>
+        <p className="muted" style={{ margin: '6px 0 0' }}>Un onglet par livret. Caisse : soldes de début et de fin de mois par moyen, puis chaque mouvement. Ventes : chaque vente et le total par produit. Dépenses : chaque dépense et le total par catégorie. Production : chaque fiche avec ses ingrédients et achats. Stock : l'état actuel et les mouvements du mois. Les opérations annulées restent visibles avec leur motif.</p>
+        <p className="muted" style={{ margin: '6px 0 0' }}>Sur iPhone, choisissez « Enregistrer dans Fichiers » ou envoyez-le directement sur WhatsApp.</p>
+      </div>
     </section>
   )
 }
