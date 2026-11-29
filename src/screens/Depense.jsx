@@ -1,0 +1,81 @@
+import React, { useEffect, useState } from 'react'
+import api from '../api.js'
+import { useApp } from '../App.jsx'
+import { F, Sheet, Chips, MOYENS, toInt, toNum, today, compresser } from '../util.jsx'
+
+// Fiche « Nouvelle dépense » : libellé libre, montant, catégorie, payé avec l'avance ou la caisse, photo du reçu.
+export default function DepenseSheet({ onClose, onDone }) {
+  const { ref, admin, comptable, me, toast } = useApp()
+  const [avs, setAvs] = useState([])
+  const [f, setF] = useState({ libelle: '', montant: '', categorie_id: '', paye: '', article: '', quantite: '', fournisseur_id: '', evenement_id: '', note: '' })
+  const [photo, setPhoto] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const set = (k, v) => setF(x => ({ ...x, [k]: v }))
+
+  useEffect(() => {
+    api.avances(today()).then(a => {
+      const mes = a.filter(x => !x.cloturee && (x.remise_a === me.id || comptable || admin))
+      setAvs(mes); setF(x => ({ ...x, paye: mes.find(m => m.remise_a === me.id)?.id || mes[0]?.id || (comptable ? 'especes' : '') }))
+    }).catch(() => setF(x => ({ ...x, paye: comptable ? 'especes' : '' })))
+  }, [])
+
+  const articles = [...ref.ingredients.filter(i => i.actif).map(i => ['i' + i.id, i.nom + ' (' + i.unite + ')']), ...ref.emballages.filter(e => e.actif).map(e => ['e' + e.id, e.nom])]
+  const choisirArticle = v => {
+    set('article', v)
+    if (v.startsWith('i')) { const i = ref.ingredients.find(x => x.id === +v.slice(1)); if (i?.categorie_depense_id) set('categorie_id', i.categorie_depense_id); if (!f.libelle) set('libelle', i.nom) }
+    if (v.startsWith('e')) { const c = ref.categoriesDepense.find(c => c.nom === 'Emballages'); if (c) set('categorie_id', c.id); if (!f.libelle) set('libelle', ref.emballages.find(x => x.id === +v.slice(1))?.nom || '') }
+  }
+  const options = [...avs.map(a => [a.id, 'Avance ' + (a.remise_a_nom || '') + ' (reste ' + F(a.reste) + ')']), ...(comptable ? MOYENS : [])]
+
+  const valider = async () => {
+    if (!f.libelle.trim()) return toast('Écrivez le libellé de la dépense.', true)
+    if (!toInt(f.montant)) return toast('Indiquez le montant.', true)
+    if (!f.categorie_id) return toast('Choisissez une catégorie.', true)
+    if (!f.paye) return toast('Choisissez avec quoi c\'est payé.', true)
+    setBusy(true)
+    try {
+      const justificatif_path = photo ? await api.uploadPhoto(await compresser(photo), 'recus') : null
+      const avance = avs.find(a => a.id === f.paye)
+      await api.creerDepense({
+        libelle: f.libelle.trim(), montant: toInt(f.montant), categorie_id: +f.categorie_id,
+        avance_id: avance ? avance.id : null, moyen: avance ? avance.moyen : f.paye,
+        ingredient_id: f.article.startsWith('i') ? +f.article.slice(1) : null, emballage_id: f.article.startsWith('e') ? +f.article.slice(1) : null,
+        quantite: f.article && toNum(f.quantite) > 0 ? toNum(f.quantite) : null,
+        fournisseur_id: f.fournisseur_id ? +f.fournisseur_id : null, evenement_id: f.evenement_id || null, note: f.note || null, justificatif_path
+      })
+      toast('Dépense enregistrée' + (avance ? ', déduite de l\'avance' : ''))
+      onDone && onDone(); onClose()
+    } catch (e) { toast(e.message, true) } finally { setBusy(false) }
+  }
+
+  return (
+    <Sheet onClose={onClose}>
+      <h2>Nouvelle dépense</h2>
+      <p className="muted" style={{ margin: 0 }}>Pour les achats de la production, utilisez plutôt la fiche production : ils arrivent ici tout seuls.</p>
+      <label className="f" htmlFor="dl">Libellé</label>
+      <input className="inp" id="dl" value={f.libelle} onChange={e => set('libelle', e.target.value)} placeholder="Ce qu'on a payé (ex. Impression étiquettes)" />
+      <label className="f" htmlFor="dm">Montant</label>
+      <input className="inp" id="dm" inputMode="numeric" value={f.montant} onChange={e => set('montant', e.target.value)} placeholder="0" />
+      <label className="f">Catégorie</label>
+      <Chips options={ref.categoriesDepense.filter(c => c.actif).map(c => [c.id, c.nom])} value={+f.categorie_id} onChange={v => set('categorie_id', v)} />
+      <label className="f">Payé avec</label>
+      {options.length ? <Chips options={options} value={f.paye} onChange={v => set('paye', v)} />
+        : <p className="muted">Pas d'avance aujourd'hui. Demandez à Hadizatou de vous remettre une avance : seule la comptable peut sortir l'argent de la caisse.</p>}
+      <details style={{ marginTop: 14 }}>
+        <summary style={{ fontWeight: 700, cursor: 'pointer' }}>Article acheté (met le stock à jour)</summary>
+        <select className="inp" style={{ marginTop: 8 }} value={f.article} onChange={e => choisirArticle(e.target.value)} aria-label="Article">
+          <option value="">Aucun</option>{articles.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+        {f.article && <input className="inp" style={{ marginTop: 8 }} inputMode="decimal" value={f.quantite} onChange={e => set('quantite', e.target.value)} placeholder="Quantité achetée" aria-label="Quantité" />}
+        {ref.fournisseurs.length > 0 && <select className="inp" style={{ marginTop: 8 }} value={f.fournisseur_id} onChange={e => set('fournisseur_id', e.target.value)} aria-label="Fournisseur">
+          <option value="">Fournisseur (facultatif)</option>{ref.fournisseurs.filter(x => x.actif).map(x => <option key={x.id} value={x.id}>{x.nom}</option>)}</select>}
+        {admin && ref.evenements.length > 0 && <select className="inp" style={{ marginTop: 8 }} value={f.evenement_id} onChange={e => set('evenement_id', e.target.value)} aria-label="Événement">
+          <option value="">Pas pour un événement</option>{ref.evenements.map(x => <option key={x.id} value={x.id}>{x.nom}</option>)}</select>}
+      </details>
+      <label className="f" htmlFor="ph">Photo du reçu</label>
+      <input className="inp" id="ph" type="file" accept="image/*" capture="environment" style={{ paddingTop: 11 }} onChange={e => setPhoto(e.target.files[0] || null)} />
+      <button className="btn" disabled={busy || !options.length} onClick={valider}>{busy ? 'Enregistrement…' : 'Enregistrer la dépense'}</button>
+      <button className="btn o" onClick={onClose}>Annuler</button>
+    </Sheet>
+  )
+}
