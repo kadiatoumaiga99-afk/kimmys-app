@@ -185,6 +185,12 @@ export async function sauverProduit(p, e) {
   db.produit_emballages = db.produit_emballages.filter(x => x.produit_id !== pid).concat(e.map(x => ({ produit_id: pid, emballage_id: x.emballage_id, quantite: x.quantite })))
 }
 export async function majProduit(pid, patch) { admin() || deny(); Object.assign(db.produits.find(x => x.id === pid), patch) }
+// anciens livrets : exemple fictif en démo
+const HIST = ['2026-11', '2026-10'].flatMap(m => { let s = 25000; return [{ mois: m, ordre: 0, libelle: 'Report', solde: s }, ...[1, 2, 3].flatMap(j => [
+  { mois: m, ordre: j * 2 - 1, date_jour: `${m}-0${j}`, libelle: 'Dépenses du jour', sortie: 20000, solde: (s -= 20000) },
+  { mois: m, ordre: j * 2, date_jour: `${m}-0${j}`, libelle: 'TOTAL VENTE', entree: 35000, solde: (s += 35000) }])] })
+export async function historiqueMois() { admin() || deny(); return wait(HIST.filter(h => h.ordre === 0)) }
+export async function historique(m) { admin() || deny(); return wait(HIST.filter(h => h.mois === m)) }
 export async function ajouterLivreur(l) { admin() || deny(); db.livreurs.push({ id: ++seq, actif: true, ...l }) }
 export async function majLivreur(lid, patch) { admin() || deny(); Object.assign(db.livreurs.find(l => l.id === lid), patch) }
 export async function evenements() {

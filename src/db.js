@@ -148,6 +148,10 @@ export async function sauverEvenement(e) {
   return id ? ok(await sb.from('evenements').update(row).eq('id', id)) : ok(await sb.from('evenements').insert(row))
 }
 
+// --- Anciens livrets (juin 2025 → novembre 2026), consultation seulement
+export async function historiqueMois() { return ok(await sb.from('historique_caisse').select('mois, solde').eq('ordre', 0).order('mois', { ascending: false })) }
+export async function historique(mois) { return ok(await sb.from('historique_caisse').select('*').eq('mois', mois).order('ordre')) }
+
 // --- Historique (exports) ---------------------------------------------------
 export async function stockMouvements(debut, fin) {
   return ok(await sb.from('stock_mouvements').select('*').gte('date_heure', debut + 'T00:00:00Z').lt('date_heure', fin + 'T00:00:00Z').order('date_heure'))

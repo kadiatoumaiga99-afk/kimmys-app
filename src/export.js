@@ -51,20 +51,16 @@ export async function exporterMois(mois, choix, ref) {
     const rows = lignes.map(l => { solde += l.montant; return [jour(l.j), l.libelle, l.montant > 0 ? l.montant : '', l.montant < 0 ? -l.montant : '', solde] })
     const recettes = lignes.filter(l => l.recette && l.montant > 0).reduce((s, l) => s + l.montant, 0)
     const sorties = -lignes.filter(l => l.montant < 0).reduce((s, l) => s + l.montant, 0)
-    const parMoyen = MOYENS.map(([m, l]) => {
-      const actuel = +(soldes.find(s => s.moyen === m)?.solde || 0)
-      return [l, actuel - actifs.filter(x => x.moyen === m && x.date_heure >= fin + 'T00:00:00Z').reduce((s, x) => s + x.montant, 0)]
-    })
     feuille('Caisse', [[`Livret de caisse ${nomMois}`], [], ['', '', 'CAISSE'],
       ['DATE', 'LIBELLE', 'ENTREE', 'SORTIE', 'SOLDE'], ['', 'Report', '', '', report], ...rows, [],
       ['', 'vente total ( Recettes )', recettes], ['', 'TOTAL DEPENSES', '', sorties], ['', '', 'Resultat', recettes - sorties],
-      ['', 'A Reporter', '', '', solde], [], ['', 'Détail du solde fin de mois'], ...parMoyen.map(([l, v]) => ['', l, '', '', v])],
+      ['', 'A Reporter', '', '', solde]],
       [12, 34, 14, 14, 14])
     feuille('Caisse détail', [...titre('Tous les mouvements de caisse'),
-      ['Date', 'Heure', 'Type', 'Libellé', 'Catégorie', 'Moyen', 'Entrée', 'Sortie', 'Événement', 'Saisi par', 'Annulé'],
-      ...depuis.filter(m => m.date_heure < fin + 'T00:00:00Z').sort((a, b) => a.date_heure.localeCompare(b.date_heure)).map(m => [jour(m.date_heure), hh(m.date_heure), TYPES[m.type] || m.type, m.libelle || '', cat(m.categorie_id), moyenNom(m.moyen),
+      ['Date', 'Heure', 'Type', 'Libellé', 'Catégorie', 'Entrée', 'Sortie', 'Événement', 'Saisi par', 'Annulé'],
+      ...depuis.filter(m => m.date_heure < fin + 'T00:00:00Z').sort((a, b) => a.date_heure.localeCompare(b.date_heure)).map(m => [jour(m.date_heure), hh(m.date_heure), TYPES[m.type] || m.type, m.libelle || '', cat(m.categorie_id),
         m.montant > 0 ? m.montant : '', m.montant < 0 ? -m.montant : '', ev(m.evenement_id), qui(m.created_by), m.annule_le ? 'Oui : ' + (m.motif_annulation || '') : ''])],
-      [12, 8, 20, 32, 20, 14, 12, 12, 18, 16, 20])
+      [12, 8, 20, 32, 20, 12, 12, 18, 16, 20])
   }
 
   if (choix.includes('marges')) {
@@ -92,9 +88,9 @@ export async function exporterMois(mois, choix, ref) {
     const parProduit = {}
     ok.forEach(x => x.vente_lignes.forEach(l => { const p = (parProduit[l.produit_id] ||= [0, 0]); p[0] += l.quantite; p[1] += l.quantite * l.prix_unitaire }))
     feuille('Ventes', [...titre('Livret des ventes'),
-      ['Date', 'Heure', 'Client', 'Produits', 'Nb articles', 'Remise', 'Total', 'Paiement', 'Mode', 'Livreur', 'Frais livraison (info)', 'Saisi par', 'Annulée'],
+      ['Date', 'Heure', 'Client', 'Produits', 'Nb articles', 'Remise', 'Total', 'Encaissé', 'Mode', 'Livreur', 'Frais livraison (info)', 'Saisi par', 'Annulée'],
       ...v.map(x => [jour(x.created_at), hh(x.created_at), x.client_nom || '', x.vente_lignes.map(l => `${l.quantite} × ${prod(l.produit_id)}`).join(', '),
-        x.vente_lignes.reduce((s, l) => s + l.quantite, 0), x.remise || '', x.total, x.vente_paiements.map(p => `${moyenNom(p.moyen)} ${p.montant}`).join(' + '),
+        x.vente_lignes.reduce((s, l) => s + l.quantite, 0), x.remise || '', x.total, x.vente_paiements.reduce((a, p) => a + p.montant, 0),
         x.mode === 'livraison' ? 'Livraison' : 'Retrait', ref.livreurs.find(l => l.id === x.livreur_id)?.nom || '', x.frais_livraison || '', qui(x.created_by), x.annule_le ? 'Oui : ' + (x.motif_annulation || '') : '']),
       ['', '', '', 'TOTAL DU MOIS', ok.reduce((s, x) => s + x.vente_lignes.reduce((a, l) => a + l.quantite, 0), 0), '', ok.reduce((s, x) => s + x.total, 0)], [],
       ['Produit', 'Quantité vendue', 'Montant'], ...Object.entries(parProduit).sort((a, b) => b[1][1] - a[1][1]).map(([id, [q, m]]) => [prod(+id), q, m])],
@@ -107,7 +103,7 @@ export async function exporterMois(mois, choix, ref) {
     const parCat = {}; ok.forEach(x => (parCat[x.categorie_id] = (parCat[x.categorie_id] || 0) + x.montant))
     feuille('Dépenses', [...titre('Livret des dépenses'),
       ['Date', 'Libellé', 'Catégorie', 'Montant', 'Payé avec', 'Quantité', 'Fournisseur', 'Événement', 'Fiche production', 'Reçu photo', 'Saisi par', 'Annulée'],
-      ...d.map(x => [jour(x.date_jour), x.libelle, cat(x.categorie_id), x.montant, x.avance_id ? 'Avance du matin' : moyenNom(x.moyen), x.quantite ?? '',
+      ...d.map(x => [jour(x.date_jour), x.libelle, cat(x.categorie_id), x.montant, x.avance_id ? 'Avance du matin' : 'Caisse', x.quantite ?? '',
         ref.fournisseurs.find(f => f.id === x.fournisseur_id)?.nom || '', ev(x.evenement_id), x.production_id ? 'Oui' : '', x.justificatif_path ? 'Oui' : '', qui(x.created_by), x.annule_le ? 'Oui : ' + (x.motif_annulation || '') : '']),
       ['', 'TOTAL DU MOIS', '', ok.reduce((s, x) => s + x.montant, 0)], [],
       ['Catégorie', 'Total'], ...Object.entries(parCat).sort((a, b) => b[1] - a[1]).map(([c, m]) => [cat(+c), m])],

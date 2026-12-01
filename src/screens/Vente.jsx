@@ -65,9 +65,6 @@ function Finaliser({ panier, add, produits, onClose, onDone }) {
   const [mode, setMode] = useState('retrait')
   const [livreur, setLivreur] = useState(ref.livreurs.find(l => l.actif)?.id || '')
   const [frais, setFrais] = useState('')
-  const [fraisOM, setFraisOM] = useState(false)
-  const [moyen, setMoyen] = useState('especes')
-  const [split, setSplit] = useState({ especes: '', orange_money: '', wave: '' })
   const [remise, setRemise] = useState('')
   const [motifRemise, setMotifRemise] = useState('')
   const [ev, setEv] = useState('')
@@ -79,35 +76,28 @@ function Finaliser({ panier, add, produits, onClose, onDone }) {
   const brut = lignes.reduce((s, l) => s + l.p.prix * l.q, 0)
   const net = Math.max(0, brut - toInt(remise))
   const aPayer = ev ? (montantEv === '' ? net : toInt(montantEv)) : net
-  const sommeSplit = Object.values(split).reduce((s, v) => s + toInt(v), 0)
 
   const chercher = async tel => {
     try { const c = await api.trouverClient(tel); if (c) { setClient(x => ({ ...x, nom: x.nom || c.nom, quartier: x.quartier || c.quartier || '' })); toast('Client retrouvé : ' + c.nom) } } catch { /* rien */ }
   }
 
   const valider = async () => {
-    if (moyen === 'plusieurs' && sommeSplit !== aPayer) return toast(`Le total des paiements (${F(sommeSplit)}) doit faire ${F(aPayer)}.`, true)
     if (toInt(remise) > 0 && !motifRemise.trim()) return toast('Indiquez le motif de la remise.', true)
     setBusy(true)
     try {
       let client_id = null
       if (client.telephone.replace(/\D/g, '').length >= 8 && client.nom.trim()) client_id = (await api.sauverClient({ nom: client.nom.trim(), telephone: client.telephone, quartier: client.quartier || null })).id
       const id = uuid()
-      const paiements = moyen === 'plusieurs'
-        ? Object.entries(split).filter(([, v]) => toInt(v) > 0).map(([m, v]) => ({ moyen: m, montant: toInt(v) }))
-        : aPayer > 0 ? [{ moyen, montant: aPayer }] : []
+      const paiements = aPayer > 0 ? [{ moyen: 'especes', montant: aPayer }] : []  // une seule caisse
       await api.creerVente({
         vente: { id, client_id, client_nom: client.nom.trim() || null, mode, livreur_id: mode === 'livraison' && livreur ? +livreur : null, quartier: client.quartier || null,
           frais_livraison: mode === 'livraison' ? toInt(frais) : 0, evenement_id: ev || null, remise: toInt(remise), motif_remise: motifRemise || null, note: heureVoulue ? 'Pour ' + heureVoulue : null },
         lignes: lignes.map(l => ({ produit_id: l.p.id, quantite: l.q, prix_unitaire: l.p.prix })),
         paiements
       })
-      if (fraisOM && toInt(frais) > 0 && admin) {
-        await api.ajouterMouvements([{ type: 'livraison_a_reverser', moyen: 'orange_money', montant: toInt(frais), libelle: 'Livraison payée sur OM', vente_id: id, livreur_id: +livreur || null }])
-      }
       const liv = ref.livreurs.find(l => l.id === +livreur)
       const texte = [`*Commande Kimmy's*${heureVoulue ? ' — pour ' + heureVoulue : ''}`, ...lignes.map(l => `• ${l.q} × ${l.p.nom}`),
-        `Total : ${F(net)}${paiements.length ? ' (' + paiements.map(p => moyenNom(p.moyen)).join(' + ') + ')' : ''}`,
+        `Total : ${F(net)}`,
         client.nom ? `Client : ${client.nom}${client.telephone ? ' · ' + client.telephone : ''}` : null,
         mode === 'livraison' ? `Livraison : ${client.quartier || '—'}${liv ? ' · ' + liv.nom : ''}` : 'Retrait sur place'].filter(Boolean).join('\n')
       onDone({ texte, total: net })
@@ -139,20 +129,9 @@ function Finaliser({ panier, add, produits, onClose, onDone }) {
           : <p className="muted">Aucun livreur enregistré (Menu &gt; Livreurs).</p>}
         <label className="f" htmlFor="fr">Frais de livraison (payés au livreur, hors chiffre d'affaires)</label>
         <input className="inp" id="fr" inputMode="numeric" value={frais} onChange={e => setFrais(e.target.value)} placeholder="ex. 1 500" />
-        {admin && toInt(frais) > 0 && <label className="line" style={{ justifyContent: 'flex-start', gap: 10 }}>
-          <input type="checkbox" checked={fraisOM} onChange={e => setFraisOM(e.target.checked)} style={{ width: 22, height: 22 }} />
-          Le client a payé la livraison sur l'OM de Kimmy's (à reverser au livreur)</label>}
         <label className="f" htmlFor="hv">Heure souhaitée</label>
         <input className="inp" id="hv" value={heureVoulue} onChange={e => setHeureVoulue(e.target.value)} placeholder="ex. 13 h" />
       </>}
-
-      <label className="f">Paiement</label>
-      <Chips options={[...MOYENS.filter(m => m[0] !== 'banque'), ['plusieurs', 'Plusieurs']]} value={moyen} onChange={setMoyen} />
-      {moyen === 'plusieurs' && <div className="pl">
-        {MOYENS.filter(m => m[0] !== 'banque').map(([m, l]) => (
-          <div key={m} className="line"><span>{l}</span><input className="inp" style={{ width: 150, textAlign: 'right' }} inputMode="numeric" value={split[m]} onChange={e => setSplit({ ...split, [m]: e.target.value })} placeholder="0" /></div>))}
-        <p className="muted" style={{ margin: 0 }}>Total saisi : {F(sommeSplit)} sur {F(aPayer)}</p>
-      </div>}
 
       <details style={{ marginTop: 14 }}>
         <summary style={{ fontWeight: 700, cursor: 'pointer' }}>Remise ou événement</summary>

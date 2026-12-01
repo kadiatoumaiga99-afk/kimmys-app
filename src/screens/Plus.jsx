@@ -6,10 +6,10 @@ import { F, N, Ico, Top, Sheet, Chips, Photo, ROLES, moyenNom, toInt, toNum, tod
 
 export default function Plus() {
   const { sous, admin, me } = useApp()
-  const pages = { exports: Exports, ventes: Ventes, depenses: Depenses, evenements: Evenements, catalogue: Catalogue, livreurs: Livreurs, equipe: Equipe }
+  const pages = { anciens: Anciens, exports: Exports, ventes: Ventes, depenses: Depenses, evenements: Evenements, catalogue: Catalogue, livreurs: Livreurs, equipe: Equipe }
   if (pages[sous]) { const P = pages[sous]; return <P /> }
   const T = [['ventes', 'list', 'Ventes', 'Historique, annulation'], ['depenses', 'down', 'Dépenses', admin ? 'Toutes les dépenses' : 'Mes dépenses'],
-    ...(admin ? [['exports', 'inv', 'Exports Excel', 'Livrets du mois'], ['evenements', 'cal', 'Événements', 'Acomptes, soldes, marge'], ['catalogue', 'tag', 'Catalogue', 'Produits, prix, photos'], ['livreurs', 'bike', 'Livreurs', 'Liste des livreurs'], ['equipe', 'users', 'Équipe', 'Rôles et accès']] : [])]
+    ...(admin ? [['anciens', 'inv', 'Anciens livrets', 'Juin 2025 à novembre 2026'], ['exports', 'inv', 'Exports Excel', 'Livrets du mois'], ['evenements', 'cal', 'Événements', 'Acomptes, soldes, marge'], ['catalogue', 'tag', 'Catalogue', 'Produits, prix, photos'], ['livreurs', 'bike', 'Livreurs', 'Liste des livreurs'], ['equipe', 'users', 'Équipe', 'Rôles et accès']] : [])]
   return (
     <section>
       <Top titre="Menu" sous={`${me.nom} · ${ROLES[me.role]}`} />
@@ -20,6 +20,37 @@ export default function Plus() {
       </div>
       <button className="btn r" onClick={() => api.deconnexion()}>Se déconnecter</button>
       <p className="muted" style={{ textAlign: 'center' }}>Kimmy's · gestion · v0.1</p>
+    </section>
+  )
+}
+
+const nomMois = m => new Date(m + '-01T00:00:00Z').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+function Anciens() {
+  const { toast } = useApp()
+  const [mois, setMois] = useState(null); const [m, setM] = useState(''); const [l, setL] = useState(null); const [q, setQ] = useState('')
+  useEffect(() => { api.historiqueMois().then(x => { setMois(x); if (x[0]) setM(x[0].mois) }).catch(e => toast(e.message, true)) }, [])
+  useEffect(() => { if (m) { setL(null); api.historique(m).then(setL).catch(e => toast(e.message, true)) } }, [m])
+  const lignes = l ? l.filter(x => x.ordre > 0 && (!q || (x.libelle || '').toLowerCase().includes(q.toLowerCase()))) : []
+  const tot = k => lignes.reduce((s, x) => s + (x[k] || 0), 0)
+  const fin = l && l.length ? [...l].reverse().find(x => x.solde != null)?.solde : null
+  return (
+    <section>
+      <Top titre="Anciens livrets" sous="Vos livrets de caisse, pour consultation" />
+      {mois && !mois.length && <div className="empty">Les anciens livrets ne sont pas encore chargés.</div>}
+      {mois && mois.length > 0 && <select className="inp" value={m} onChange={e => setM(e.target.value)} aria-label="Mois" style={{ marginBottom: 10, textTransform: 'capitalize' }}>
+        {mois.map(x => <option key={x.mois} value={x.mois}>{nomMois(x.mois)}</option>)}</select>}
+      {l && <div className="card">
+        <div className="line"><span>Report</span><b>{F(l.find(x => x.ordre === 0)?.solde || 0)}</b></div>
+        <div className="line"><span>Entrées</span><b className="up">+{F(tot('entree'))}</b></div>
+        <div className="line"><span>Sorties</span><b className="dn">−{F(tot('sortie'))}</b></div>
+        <div className="line" style={{ fontSize: 18 }}><span>À reporter</span><b>{F(fin || 0)}</b></div></div>}
+      {l && <label className="search" style={{ marginTop: 10 }}><Ico n="search" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher (ex. viande, EDM)…" aria-label="Chercher" /></label>}
+      <div className="list">
+        {lignes.map(x => (
+          <div key={x.ordre} className="row">
+            <div className="t"><b>{x.libelle}</b><small>{x.date_jour ? dateCourte(x.date_jour) : ''}{x.solde != null ? ' · solde ' + F(x.solde) : ''}</small></div>
+            <span className={'amt ' + (x.entree ? 'up' : 'dn')}>{x.entree ? '+' + F(x.entree) : x.sortie ? '−' + F(x.sortie) : ''}</span></div>))}
+      </div>
     </section>
   )
 }
@@ -48,7 +79,7 @@ function Ventes() {
           <button key={x.id} className="row" onClick={() => setDet(x)} style={x.annule_le ? { opacity: .5 } : undefined}>
             <div className="t"><b>{x.client_nom || 'Client'}{x.annule_le ? ' · SUPPRIMÉE' : ''}</b>
               <small>{heure(x.created_at)} · {x.vente_lignes.map(l => `${l.quantite} × ${pn(l.produit_id)}`).join(', ')}</small>
-              <small>{x.vente_paiements.map(p => moyenNom(p.moyen)).join(' + ')}{x.mode === 'livraison' ? ' · livraison' : ''}</small></div>
+              {x.mode === 'livraison' && <small>Livraison</small>}</div>
             <span className="amt">{F(x.total)}</span></button>))}
       </div>
       {det && <Sheet onClose={() => setDet(null)}>
@@ -56,7 +87,7 @@ function Ventes() {
         {det.vente_lignes.map(l => <div key={l.id} className="line"><span>{l.quantite} × {pn(l.produit_id)}</span><b>{F(l.quantite * l.prix_unitaire)}</b></div>)}
         {det.remise > 0 && <div className="line"><span>Remise ({det.motif_remise})</span><b>−{F(det.remise)}</b></div>}
         <div className="line" style={{ fontSize: 18 }}><span>Total</span><b>{F(det.total)}</b></div>
-        {det.vente_paiements.map(p => <div key={p.id} className="line"><span>Payé {moyenNom(p.moyen)}</span><b>{F(p.montant)}</b></div>)}
+        {det.vente_paiements.map(p => <div key={p.id} className="line"><span>Encaissé</span><b>{F(p.montant)}</b></div>)}
         {det.mode === 'livraison' && <div className="line"><span>Livraison</span><b>{det.quartier || ''} {ref.livreurs.find(l => l.id === det.livreur_id)?.nom || ''}</b></div>}
         {det.annule_le ? <p className="pill p-bad">Supprimée : {det.motif_annulation}</p> : admin && <Annuler label="Supprimer cette vente" onGo={async m => { await api.annulerVente(det.id, m, me.id); toast('Vente supprimée : argent et emballages remis'); setDet(null); setN(x => x + 1) }} />}
         <button className="btn o" onClick={() => setDet(null)}>Fermer</button>
@@ -256,7 +287,7 @@ function Exports() {
       <button className="btn" disabled={busy || !choix.length} onClick={go}>{busy ? 'Préparation…' : 'Télécharger le fichier Excel'}</button>
       <div className="card" style={{ marginTop: 16 }}>
         <b>Dans le fichier</b>
-        <p className="muted" style={{ margin: '6px 0 0' }}>Un onglet par livret. Caisse : soldes de début et de fin de mois par moyen, puis chaque mouvement. Ventes : chaque vente et le total par produit. Dépenses : chaque dépense et le total par catégorie. Production : chaque fiche avec ses ingrédients et achats. Stock : l'état actuel et les mouvements du mois. Les opérations annulées restent visibles avec leur motif.</p>
+        <p className="muted" style={{ margin: '6px 0 0' }}>Un onglet par livret. Caisse : comme vos livrets (Report, entrées, sorties, solde, À reporter). Marges : comme votre onglet MARGES. Ventes : chaque vente et le total par produit. Dépenses : chaque dépense et le total par catégorie. Production : chaque fiche avec ses ingrédients et achats. Stock : l'état actuel et les mouvements du mois. Les opérations annulées restent visibles avec leur motif.</p>
         <p className="muted" style={{ margin: '6px 0 0' }}>Sur iPhone, choisissez « Enregistrer dans Fichiers » ou envoyez-le directement sur WhatsApp.</p>
       </div>
     </section>

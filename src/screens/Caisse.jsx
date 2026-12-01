@@ -20,7 +20,7 @@ export default function Caisse() {
   }, [n])
 
   if (!admin) return <section><Top titre="Caisse" sous="" /><div className="empty">La caisse est réservée à KIM et à la comptable.</div></section>
-  const solde = m => d?.sol.find(s => s.moyen === m)?.solde || 0
+  const solde = () => d ? d.sol.reduce((s, x) => s + x.solde, 0) : 0  // une seule caisse
   const total = d ? d.sol.reduce((s, x) => s + x.solde, 0) : 0
   const mv = d ? d.mv.filter(m => !filtre || m.moyen === filtre) : []
   const jour = new Date().getUTCDate()
@@ -30,15 +30,13 @@ export default function Caisse() {
       <Top titre="Caisse" sous="Une seule caisse pour tout l'argent" />
       <div className="two">
         <div>
-          <div className="total"><small>Solde total</small><div className="big">{d ? F(total) : '…'}</div>
-            <div className="moy">{MOYENS.map(([m, l]) => <div key={m}><small>{l}</small><b>{F(solde(m)).replace(' F', '')}</b></div>)}</div></div>
+          <div className="total"><small>Argent en caisse</small><div className="big">{d ? F(total) : '…'}</div></div>
           {jour >= 15 && d && !d.epargneMois && <div className="row" style={{ marginTop: 12, background: 'var(--warn-soft)' }}>
             <div className="dot" style={{ background: '#fff' }}><Ico n="piggy" c="var(--warn)" /></div><div className="t"><b>Épargne du mois</b><small>Le versement du 15 n'est pas encore noté.</small></div>
             {comptable && <button className="lnk" onClick={() => setSheet({ k: 'sortie', type: 'epargne' })}>Noter</button>}</div>}
           <div className="acts">
             <button className="act" onClick={() => setSheet({ k: 'depense' })}><div className="dot" style={{ background: 'var(--bad-soft)' }}><Ico n="down" c="var(--bad)" /></div>Dépense</button>
             {comptable && <button className="act" onClick={() => setSheet({ k: 'avance' })}><div className="dot"><Ico n="wallet" c="var(--or)" /></div>Avance</button>}
-            {comptable && <button className="act" onClick={() => setSheet({ k: 'transfert' })}><div className="dot" style={{ background: 'var(--warn-soft)' }}><Ico n="swap" c="var(--warn)" /></div>Transfert</button>}
             {comptable && <button className="act" onClick={() => setSheet({ k: 'sortie' })}><div className="dot" style={{ background: 'var(--bad-soft)' }}><Ico n="out" c="var(--bad)" /></div>Autre sortie</button>}
             <button className="act" onClick={() => setSheet({ k: 'entree' })}><div className="dot" style={{ background: 'var(--ok-soft)' }}><Ico n="up" c="var(--ok)" /></div>Entrée</button>
             <button className="act" onClick={() => setSheet({ k: 'cloture' })}><div className="dot" style={{ background: 'var(--ok-soft)' }}><Ico n="check" c="var(--ok)" /></div>Clôture</button>
@@ -54,7 +52,6 @@ export default function Caisse() {
         </div>
         <div>
           <div className="sec"><h2>Mouvements du jour</h2></div>
-          <div className="tabs">{[['', 'Tous'], ...MOYENS].map(([m, l]) => <button key={m} className={'tab' + (filtre === m ? ' on' : '')} onClick={() => setFiltre(m)}>{l}</button>)}</div>
           <div className="list">
             {d && !mv.length && <div className="empty">Aucun mouvement aujourd'hui.</div>}
             {mv.map(m => <Mvt key={m.id} m={m} onClick={() => setSheet({ k: 'detail', m })} />)}
@@ -63,7 +60,6 @@ export default function Caisse() {
       </div>
       {sheet?.k === 'depense' && <DepenseSheet onClose={() => setSheet(null)} onDone={refresh} />}
       {sheet?.k === 'avance' && <AvanceSheet profils={d?.pr || []} onClose={() => setSheet(null)} onDone={refresh} />}
-      {sheet?.k === 'transfert' && <TransfertSheet onClose={() => setSheet(null)} onDone={refresh} />}
       {sheet?.k === 'sortie' && <SortieSheet type0={sheet.type} onClose={() => setSheet(null)} onDone={refresh} />}
       {sheet?.k === 'entree' && <EntreeSheet onClose={() => setSheet(null)} onDone={refresh} />}
       {sheet?.k === 'retour' && <RetourSheet a={sheet.a} onClose={() => setSheet(null)} onDone={refresh} />}
@@ -79,7 +75,7 @@ function Mvt({ m, onClick }) {
   return (
     <button className="row" onClick={onClick} style={m.annule_le ? { opacity: .5 } : undefined}>
       <div className="dot" style={{ background: bg }}><Ico n={ic} c={c} /></div>
-      <div className="t"><b>{m.libelle || TYPES[m.type]}</b><small>{moyenNom(m.moyen)} · {TYPES[m.type]} · {heure(m.date_heure)}{m.justificatif_path ? ' · reçu' : ''}{m.annule_le ? ' · ANNULÉ' : ''}</small></div>
+      <div className="t"><b>{m.libelle || TYPES[m.type]}</b><small>{TYPES[m.type]} · {heure(m.date_heure)}{m.justificatif_path ? ' · reçu' : ''}{m.annule_le ? ' · ANNULÉ' : ''}</small></div>
       <span className={'amt ' + (m.montant > 0 ? 'up' : 'dn')} style={m.annule_le ? { textDecoration: 'line-through' } : undefined}>{m.montant > 0 ? '+' : '−'}{F(Math.abs(m.montant))}</span>
     </button>
   )
@@ -104,31 +100,7 @@ function AvanceSheet({ profils, onClose, onDone }) {
       {qui === 'autre' && <input className="inp" style={{ marginTop: 8 }} value={nom} onChange={e => setNom(e.target.value)} placeholder="Nom" />}
       <label className="f" htmlFor="am">Montant</label>
       <input className="inp" id="am" inputMode="numeric" value={montant} onChange={e => setMontant(e.target.value)} placeholder="ex. 30 000" />
-      <label className="f">Depuis</label>
-      <Chips options={MOYENS} value={moyen} onChange={setMoyen} />
       <button className="btn" disabled={busy || !qui || !toInt(montant)} onClick={() => run(() => api.creerAvance({ remise_a: p ? p.id : null, remise_a_nom: p ? p.nom : nom, montant: toInt(montant), moyen, date_jour: today() }), 'Avance enregistrée')}>Remettre {F(toInt(montant))}</button>
-      <button className="btn o" onClick={onClose}>Annuler</button>
-    </Sheet>
-  )
-}
-
-function TransfertSheet({ onClose, onDone }) {
-  const [de, setDe] = useState('orange_money'); const [vers, setVers] = useState('especes'); const [montant, setMontant] = useState(''); const [photo, setPhoto] = useState(null)
-  const [busy, run] = useSave(onClose, onDone)
-  const go = async () => {
-    const g = uuid(), m = toInt(montant), justificatif_path = photo ? await api.uploadPhoto(await compresser(photo), 'bordereaux') : null
-    const lib = `Transfert ${moyenNom(de)} → ${moyenNom(vers)}`
-    await api.ajouterMouvements([{ type: 'transfert', moyen: de, montant: -m, libelle: lib, transfert_groupe: g, justificatif_path }, { type: 'transfert', moyen: vers, montant: m, libelle: lib, transfert_groupe: g, justificatif_path }])
-  }
-  return (
-    <Sheet onClose={onClose}>
-      <h2>Transfert entre moyens</h2>
-      <p className="muted" style={{ margin: 0 }}>Ex. retrait OM en espèces, dépôt à la banque. Le total de la caisse ne change pas.</p>
-      <label className="f">De</label><Chips options={MOYENS} value={de} onChange={setDe} />
-      <label className="f">Vers</label><Chips options={MOYENS.filter(m => m[0] !== de)} value={vers} onChange={setVers} />
-      <label className="f" htmlFor="tm">Montant</label><input className="inp" id="tm" inputMode="numeric" value={montant} onChange={e => setMontant(e.target.value)} />
-      <label className="f" htmlFor="tp">Bordereau (photo, facultatif)</label><input className="inp" id="tp" type="file" accept="image/*" style={{ paddingTop: 11 }} onChange={e => setPhoto(e.target.files[0] || null)} />
-      <button className="btn" disabled={busy || de === vers || !toInt(montant)} onClick={() => run(go, 'Transfert enregistré')}>Enregistrer</button>
       <button className="btn o" onClick={onClose}>Annuler</button>
     </Sheet>
   )
@@ -144,7 +116,6 @@ function SortieSheet({ type0, onClose, onDone }) {
       <h2>Sortie d'argent</h2>
       <Chips options={[['remise_kim', 'Remis à KIM'], ['epargne', 'Épargne'], ['reversement_livreur', 'Remis au livreur']]} value={type} onChange={setType} />
       {type === 'reversement_livreur' && <><label className="f">Livreur</label><Chips options={ref.livreurs.map(l => [l.id, l.nom])} value={+livreur} onChange={setLivreur} /></>}
-      <label className="f">Moyen</label><Chips options={MOYENS} value={moyen} onChange={setMoyen} />
       <label className="f" htmlFor="sm">Montant</label><input className="inp" id="sm" inputMode="numeric" value={montant} onChange={e => setMontant(e.target.value)} />
       <label className="f" htmlFor="so">Motif {type === 'remise_kim' ? '(obligatoire)' : ''}</label><input className="inp" id="so" value={motif} onChange={e => setMotif(e.target.value)} />
       <button className="btn" disabled={busy || !ok} onClick={() => run(() => api.ajouterMouvements([{ type, moyen, montant: -toInt(montant), libelle: motif || TYPES[type], livreur_id: livreur ? +livreur : null }]), 'Sortie enregistrée')}>Enregistrer</button>
@@ -159,9 +130,8 @@ function EntreeSheet({ onClose, onDone }) {
   return (
     <Sheet onClose={onClose}>
       <h2>Entrée d'argent</h2>
-      <p className="muted" style={{ margin: 0 }}>Les ventes entrent toutes seules. Ici : soldes de départ, ou autre entrée à expliquer.</p>
+      <p className="muted" style={{ margin: 0 }}>Les ventes entrent toutes seules. Ici : solde de départ, ou autre entrée à expliquer.</p>
       <Chips options={[['solde_initial', 'Solde de départ'], ['ajustement', 'Autre entrée']]} value={type} onChange={setType} />
-      <label className="f">Moyen</label><Chips options={MOYENS} value={moyen} onChange={setMoyen} />
       <label className="f" htmlFor="em">Montant</label><input className="inp" id="em" inputMode="numeric" value={montant} onChange={e => setMontant(e.target.value)} />
       <label className="f" htmlFor="eo">Motif</label><input className="inp" id="eo" value={motif} onChange={e => setMotif(e.target.value)} />
       <button className="btn" disabled={busy || !toInt(montant) || (type === 'ajustement' && !motif.trim())} onClick={() => run(() => api.ajouterMouvements([{ type, moyen, montant: toInt(montant), libelle: motif || TYPES[type] }]), 'Entrée enregistrée')}>Enregistrer</button>
@@ -195,7 +165,7 @@ function RetourSheet({ a, onClose, onDone }) {
 function ClotureSheet({ d, solde, onClose, onDone }) {
   const [compte, setCompte] = useState({}); const [com, setCom] = useState('')
   const [busy, run] = useSave(onClose, onDone)
-  const moy = MOYENS.filter(m => m[0] !== 'banque')
+  const moy = [['especes', 'Argent compté']]
   if (d.clo) return (
     <Sheet onClose={onClose}><h2>Journée déjà clôturée</h2>
       {moy.map(([m, l]) => <div key={m} className="line"><span>{l}</span><b>{F(d.clo.compte[m])} <small className="muted">attendu {F(d.clo.attendu[m])}</small></b></div>)}
@@ -231,7 +201,6 @@ function DetailSheet({ m, tous, onClose, onDone }) {
       <h2>{m.libelle || TYPES[m.type]}</h2>
       <div className="line"><span>Montant</span><b className={m.montant > 0 ? 'up' : 'dn'}>{m.montant > 0 ? '+' : '−'}{F(Math.abs(m.montant))}</b></div>
       <div className="line"><span>Type</span><b>{TYPES[m.type]}</b></div>
-      <div className="line"><span>Moyen</span><b>{moyenNom(m.moyen)}</b></div>
       <div className="line"><span>Heure</span><b>{heure(m.date_heure)}</b></div>
       {m.categorie_id && <div className="line"><span>Catégorie</span><b>{ref.categoriesDepense.find(c => c.id === m.categorie_id)?.nom}</b></div>}
       {url && <img src={url} alt="Justificatif" style={{ width: '100%', borderRadius: 14, marginTop: 10 }} />}

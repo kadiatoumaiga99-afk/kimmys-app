@@ -14,8 +14,10 @@ export const dateLongue = (d = new Date()) => d.toLocaleDateString('fr-FR', { we
 export const dateCourte = s => new Date(s + (s.length === 10 ? 'T00:00:00Z' : '')).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 export const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16) }))
 
-export const MOYENS = [['especes', 'Espèces'], ['orange_money', 'Orange Money'], ['wave', 'Wave'], ['banque', 'Banque']]
-export const moyenNom = m => (MOYENS.find(x => x[0] === m) || [, m])[1]
+// Une seule caisse, en espèces (demande de KIM, 01/12/2026). Les anciens moyens restent lisibles via moyenNom.
+export const MOYENS = [['especes', 'Caisse']]
+const TOUS_MOYENS = [['especes', 'Caisse'], ['orange_money', 'Orange Money'], ['wave', 'Wave'], ['banque', 'Banque']]
+export const moyenNom = m => (TOUS_MOYENS.find(x => x[0] === m) || [, m])[1]
 export const TYPES = {
   solde_initial: 'Solde de départ', vente: 'Vente', acompte_evenement: 'Événement', depense: 'Dépense', avance: 'Avance courses',
   retour_avance: 'Monnaie rendue', transfert: 'Transfert', livraison_a_reverser: 'Livraison à reverser',
