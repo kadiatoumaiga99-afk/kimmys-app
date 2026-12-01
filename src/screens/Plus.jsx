@@ -74,8 +74,8 @@ function Ventes() {
       <Top titre="Ventes" sous={v ? `${ok.length} vente${ok.length > 1 ? 's' : ''} · ${F(ok.reduce((s, x) => s + x.total, 0))}` : ''} />
       {sel}
       <div className="list">
-        {v && !v.length && <div className="empty">Aucune vente ce jour-là.</div>}
-        {v && v.map(x => (
+        {v && !ok.length && <div className="empty">Aucune vente ce jour-là.</div>}
+        {v && v.filter(x => !x.annule_le).map(x => (
           <button key={x.id} className="row" onClick={() => setDet(x)} style={x.annule_le ? { opacity: .5 } : undefined}>
             <div className="t"><b>{x.client_nom || 'Client'}{x.annule_le ? ' · SUPPRIMÉE' : ''}</b>
               <small>{heure(x.created_at)} · {x.vente_lignes.map(l => `${l.quantite} × ${pn(l.produit_id)}`).join(', ')}</small>

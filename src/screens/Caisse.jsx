@@ -29,7 +29,7 @@ export default function Caisse() {
   if (!admin) return <section><Top titre="Caisse" sous="" /><div className="empty">La caisse est réservée à KIM et à la comptable.</div></section>
   const solde = () => d ? d.sol.reduce((s, x) => s + x.solde, 0) : 0  // une seule caisse
   const total = d ? d.sol.reduce((s, x) => s + x.solde, 0) : 0
-  const mv = d ? d.mv : []
+  const mv = d ? d.mv.filter(m => !m.annule_le) : []  // les lignes annulées disparaissent de la liste (trace gardée en base)
   const actifs = l => l.filter(m => !m.annule_le)
   const debutJour = d ? total - actifs(d.depuis).reduce((s, m) => s + m.montant, 0) : 0
   const entJour = actifs(mv).filter(m => m.montant > 0).reduce((s, m) => s + m.montant, 0)
