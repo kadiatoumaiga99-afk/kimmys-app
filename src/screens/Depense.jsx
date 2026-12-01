@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import api from '../api.js'
 import { useApp } from '../App.jsx'
-import { F, Sheet, Chips, MOYENS, toInt, toNum, today, compresser } from '../util.jsx'
+import { F, Sheet, Chips, MOYENS, toInt, toNum, today, dateCourte, compresser } from '../util.jsx'
 
 // Fiche « Nouvelle dépense » : libellé libre, montant, catégorie, payé avec l'avance ou la caisse, photo du reçu.
-export default function DepenseSheet({ onClose, onDone }) {
+export default function DepenseSheet({ onClose, onDone, jour }) {
+  const passe = jour && jour < today()
   const { ref, admin, comptable, me, toast } = useApp()
   const [avs, setAvs] = useState([])
   const [f, setF] = useState({ libelle: '', montant: '', categorie_id: '', paye: '', article: '', quantite: '', fournisseur_id: '', evenement_id: '', note: '' })
@@ -13,7 +14,7 @@ export default function DepenseSheet({ onClose, onDone }) {
   const set = (k, v) => setF(x => ({ ...x, [k]: v }))
 
   useEffect(() => {
-    api.avances(today()).then(a => {
+    (passe ? Promise.resolve([]) : api.avances(today())).then(a => {
       const mes = a.filter(x => !x.cloturee && (x.remise_a === me.id || comptable || admin))
       setAvs(mes); setF(x => ({ ...x, paye: mes.find(m => m.remise_a === me.id)?.id || mes[0]?.id || (comptable ? 'especes' : '') }))
     }).catch(() => setF(x => ({ ...x, paye: comptable ? 'especes' : '' })))
@@ -37,6 +38,7 @@ export default function DepenseSheet({ onClose, onDone }) {
       const justificatif_path = photo ? await api.uploadPhoto(await compresser(photo), 'recus') : null
       const avance = avs.find(a => a.id === f.paye)
       await api.creerDepense({
+        ...(passe ? { date_jour: jour } : {}),
         libelle: f.libelle.trim(), montant: toInt(f.montant), categorie_id: +f.categorie_id,
         avance_id: avance ? avance.id : null, moyen: avance ? avance.moyen : f.paye,
         ingredient_id: f.article.startsWith('i') ? +f.article.slice(1) : null, emballage_id: f.article.startsWith('e') ? +f.article.slice(1) : null,
@@ -51,6 +53,7 @@ export default function DepenseSheet({ onClose, onDone }) {
   return (
     <Sheet onClose={onClose}>
       <h2>Nouvelle dépense</h2>
+      {passe && <p className="pill p-warn" style={{ display: 'inline-block' }}>Ajoutée à la caisse du {dateCourte(jour)}</p>}
       <p className="muted" style={{ margin: 0 }}>Pour les achats de la production, utilisez plutôt la fiche production : ils arrivent ici tout seuls.</p>
       <label className="f" htmlFor="dl">Libellé</label>
       <input className="inp" id="dl" value={f.libelle} onChange={e => set('libelle', e.target.value)} placeholder="Ce qu'on a payé (ex. Impression étiquettes)" />

@@ -55,7 +55,7 @@ export default function App() {
   const admin = ['gerante', 'comptable'].includes(me.role)
   const ctx = { me, ref, admin, comptable: me.role === 'comptable', toast, sous: r.sous, reloadRef: async () => setRef(await api.referentiel(admin)) }
   const Ecran = ECRANS[r.page]
-  const nav = [['accueil', 'home', 'Accueil'], ['production', 'prod', 'Production'], ['vente', 'plus', 'Nouvelle vente'], ['caisse', 'caisse', 'Caisse'], ['stock', 'stock', 'Stock']]
+  const nav = [['accueil', 'home', 'Accueil'], ['caisse', 'caisse', 'Caisse'], ['vente', 'plus', 'Ventes'], ['stock', 'stock', 'Stock'], ['plus', 'menu', 'Menu']]
     .filter(n => n[0] !== 'caisse' || admin)
 
   return (

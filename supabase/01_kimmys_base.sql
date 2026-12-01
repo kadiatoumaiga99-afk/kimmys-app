@@ -409,8 +409,9 @@ create or replace function depense_apres() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if new.avance_id is null then
-    insert into caisse_mouvements (type, moyen, montant, libelle, categorie_id, evenement_id, depense_id, justificatif_path, created_by)
-    values ('depense', new.moyen, -new.montant, new.libelle, new.categorie_id, new.evenement_id, new.id, new.justificatif_path, new.created_by);
+    insert into caisse_mouvements (date_heure, type, moyen, montant, libelle, categorie_id, evenement_id, depense_id, justificatif_path, created_by)
+    values (case when new.date_jour < (now() at time zone 'UTC')::date then new.date_jour + time '18:00' else now() end,
+            'depense', new.moyen, -new.montant, new.libelle, new.categorie_id, new.evenement_id, new.id, new.justificatif_path, new.created_by);
   end if;
   if new.quantite is not null and new.quantite > 0 then
     if new.ingredient_id is not null then

@@ -19,7 +19,7 @@ export default function Plus() {
         <button className="tile" onClick={() => (location.hash = 'production')}><span className="dot" style={{ width: 40, height: 40 }}><Ico n="prod" c="var(--or)" /></span><b>Production</b><small>Fiches, recettes, pertes</small></button>
       </div>
       <button className="btn r" onClick={() => api.deconnexion()}>Se déconnecter</button>
-      <p className="muted" style={{ textAlign: 'center' }}>Kimmy's · gestion · v0.1</p>
+      <p className="muted" style={{ textAlign: 'center' }}>Kimmy's · version du {__VERSION__}</p>
     </section>
   )
 }

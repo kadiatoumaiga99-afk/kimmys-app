@@ -132,7 +132,7 @@ export async function depenses(depuis) { return wait(db.depenses.filter(d => d.d
 function insererDepense(d) {
   const x = { id: id(), date_jour: D(), moyen: 'especes', created_at: T(), created_by: me.id, ...d }
   db.depenses.push(x)
-  if (!x.avance_id) db.caisse.push({ id: id(), date_heure: T(), type: 'depense', moyen: x.moyen, montant: -x.montant, libelle: x.libelle, categorie_id: x.categorie_id, depense_id: x.id, created_by: me.id })
+  if (!x.avance_id) db.caisse.push({ id: id(), date_heure: x.date_jour < D() ? x.date_jour + 'T18:00:00.000Z' : T(), type: 'depense', moyen: x.moyen, montant: -x.montant, libelle: x.libelle, categorie_id: x.categorie_id, depense_id: x.id, created_by: me.id })
   if (x.quantite > 0 && (x.ingredient_id || x.emballage_id)) db.stock.push({ id: id(), date_heure: T(), ingredient_id: x.ingredient_id, emballage_id: x.emballage_id, quantite: x.quantite, motif: 'achat', depense_id: x.id })
   return x
 }

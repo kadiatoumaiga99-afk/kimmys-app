@@ -43,7 +43,7 @@ export default function Accueil() {
     <section>
       <div className="top">
         <div className="hi"><small>{dateLongue()}</small><b>Bonjour {prenom}</b></div>
-        <button className="ib" aria-label="Menu" onClick={() => (location.hash = 'plus')}><Ico n="menu" /></button>
+        <button className="ib menu" onClick={() => (location.hash = 'plus')}><Ico n="menu" />Menu</button>
       </div>
       <div className="hero" role="img" aria-label="Kimmy's" />
       <div className="two">
@@ -78,14 +78,6 @@ export default function Accueil() {
                   <div className="t"><b>{e.nom}{e.date_evenement ? ' · ' + dateCourte(e.date_evenement) : ''}</b><small>Solde à encaisser</small></div><span className="amt">{F(e.reste_a_encaisser)}</span></button>))}
             </div>
           </>}
-
-          <div className="sec"><h2>Production du jour</h2><button onClick={() => (location.hash = 'production')}>Voir</button></div>
-          <div className="list">
-            {d && !d.prods.length && <div className="empty">Aucune production notée aujourd'hui.</div>}
-            {d && d.prods.map(p => (
-              <div key={p.id} className="row"><div className="dot"><Ico n="prod" c="var(--or)" /></div>
-                <div className="t"><b>{p.libelle}{p.pieces ? ` · ${p.pieces} pièces` : ''}</b><small>{heure(p.created_at)}{p.type === 'evenement' ? ' · événement' : ''}</small></div></div>))}
-          </div>
 
           <div className="sec"><h2>Stock</h2><button onClick={() => (location.hash = 'stock')}>Tout voir</button></div>
           <div className="list">

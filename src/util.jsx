@@ -21,7 +21,7 @@ export const moyenNom = m => (TOUS_MOYENS.find(x => x[0] === m) || [, m])[1]
 export const TYPES = {
   solde_initial: 'Solde de départ', vente: 'Vente', acompte_evenement: 'Événement', depense: 'Dépense', avance: 'Avance courses',
   retour_avance: 'Monnaie rendue', transfert: 'Transfert', livraison_a_reverser: 'Livraison à reverser',
-  reversement_livreur: 'Remis au livreur', remise_kim: 'Remis à KIM', epargne: 'Épargne', ajustement: 'Écart de caisse'
+  reversement_livreur: 'Remis au livreur', remise_kim: 'Remis à KIM', epargne: 'Épargne', ajustement: 'Autre entrée'
 }
 export const ROLES = { gerante: 'Gérante', comptable: 'Comptable', stock: 'Stock', cuisinier: 'Cuisine', commercial: 'Commercial' }
 export const initiales = s => (s || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase()
