@@ -46,7 +46,7 @@ function Ventes() {
         {v && !v.length && <div className="empty">Aucune vente ce jour-là.</div>}
         {v && v.map(x => (
           <button key={x.id} className="row" onClick={() => setDet(x)} style={x.annule_le ? { opacity: .5 } : undefined}>
-            <div className="t"><b>{x.client_nom || 'Client'}{x.annule_le ? ' · ANNULÉE' : ''}</b>
+            <div className="t"><b>{x.client_nom || 'Client'}{x.annule_le ? ' · SUPPRIMÉE' : ''}</b>
               <small>{heure(x.created_at)} · {x.vente_lignes.map(l => `${l.quantite} × ${pn(l.produit_id)}`).join(', ')}</small>
               <small>{x.vente_paiements.map(p => moyenNom(p.moyen)).join(' + ')}{x.mode === 'livraison' ? ' · livraison' : ''}</small></div>
             <span className="amt">{F(x.total)}</span></button>))}
@@ -58,18 +58,18 @@ function Ventes() {
         <div className="line" style={{ fontSize: 18 }}><span>Total</span><b>{F(det.total)}</b></div>
         {det.vente_paiements.map(p => <div key={p.id} className="line"><span>Payé {moyenNom(p.moyen)}</span><b>{F(p.montant)}</b></div>)}
         {det.mode === 'livraison' && <div className="line"><span>Livraison</span><b>{det.quartier || ''} {ref.livreurs.find(l => l.id === det.livreur_id)?.nom || ''}</b></div>}
-        {det.annule_le ? <p className="pill p-bad">Annulée : {det.motif_annulation}</p> : admin && <Annuler onGo={async m => { await api.annulerVente(det.id, m, me.id); toast('Vente annulée : argent et emballages remis'); setDet(null); setN(x => x + 1) }} />}
+        {det.annule_le ? <p className="pill p-bad">Supprimée : {det.motif_annulation}</p> : admin && <Annuler label="Supprimer cette vente" onGo={async m => { await api.annulerVente(det.id, m, me.id); toast('Vente supprimée : argent et emballages remis'); setDet(null); setN(x => x + 1) }} />}
         <button className="btn o" onClick={() => setDet(null)}>Fermer</button>
       </Sheet>}
     </section>
   )
 }
 
-function Annuler({ onGo }) {
+function Annuler({ onGo, label = 'Annuler' }) {
   const { toast } = useApp(); const [m, setM] = useState(''); const [busy, setBusy] = useState(false)
   return <>
-    <label className="f" htmlFor="mo">Annuler (motif obligatoire)</label><input className="inp" id="mo" value={m} onChange={e => setM(e.target.value)} />
-    <button className="btn r" disabled={busy || !m.trim()} onClick={async () => { setBusy(true); try { await onGo(m.trim()) } catch (e) { toast(e.message, true) } finally { setBusy(false) } }}>Annuler</button>
+    <label className="f" htmlFor="mo">{label} : pourquoi ? (obligatoire)</label><input className="inp" id="mo" value={m} onChange={e => setM(e.target.value)} />
+    <button className="btn r" disabled={busy || !m.trim()} onClick={async () => { setBusy(true); try { await onGo(m.trim()) } catch (e) { toast(e.message, true) } finally { setBusy(false) } }}>{label}</button>
   </>
 }
 

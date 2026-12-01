@@ -18,8 +18,8 @@ const deny = () => { throw new Error("Vous n'avez pas le droit de faire cette op
 
 const cd = ['Matières premières', 'Emballages', 'Gaz / charbon', 'Salaires', 'Loyer', 'Électricité', 'Eau', 'Transport', 'Crédit téléphone / forfait', "Frais de livraison payés par Kimmy's", 'Dépenses diverses'].map((nom, i) => ({ id: i + 1, nom, actif: true }))
 const cp = ['Nems panés', 'Nems simples', 'Box mixtes', 'Petits fours', 'Mini box', 'Précuits'].map((nom, i) => ({ id: i + 1, nom, ordre: i + 1 }))
-const emb = [['Bol rond carton', 30], ['Carton box mixte', 25], ['Carton petit four blanc', 10], ['Cup carton individuel', 30], ['Pot sauce cup M', 60], ['Mini sauce cup', 30], ['Plateau aluminium XXL', 5], ['Cup sauce XXL', 10], ['Bol plastique M', 20]]
-  .map(([nom, s], i) => ({ id: i + 1, nom, unite: 'pièce', seuil_alerte: s, actif: true }))
+const emb = [['Bol rond carton', 30], ['Carton box mixte', 25], ['Carton petit four blanc', 10], ['Cup carton individuel', 30], ['Cup sauce moyenne', 60], ['Cup sauce mini', 30], ['Plateau aluminium XXL', 5], ['Cup sauce XXL', 10], ['Bol plastique M', 20]]
+  .map(([nom, s], i) => ({ id: i + 1, nom, unite: 'pièce', seuil_alerte: s, actif: true, dernier_prix_unitaire: [250, 300, 600, 30, 15, 30, 3500, 110, 130][i] }))
 const ing = [['Feuilles', 'paquet'], ['Oignons', 'kg'], ['Viande', 'kg'], ['Poulet', 'kg'], ['Fromage', 'kg'], ['Frites', 'kg'], ['Vermicelles', 'paquet'], ['Épices', 'sachet'], ['Huile', 'litre'], ['Mayonnaise', 'pot'], ['Chapelure', 'paquet'], ['Gaz', 'bouteille'], ['Charbon', 'sac']]
   .map(([nom, unite], i) => ({ id: i + 1, nom, unite, type: i > 10 ? 'energie' : 'ingredient', categorie_depense_id: i > 10 ? 3 : 1, seuil_alerte: i > 10 ? 1 : 1, actif: true }))
 const P = [['Box nems panés 8 p.', '8 nems panés + frites + sauce', 5000, 1, [[1, 1], [5, 1]]], ['Box nems panés 20 p.', '20 nems panés + frites + sauce', 10000, 1, [[2, 1], [5, 2]]],
@@ -184,6 +184,7 @@ export async function sauverProduit(p, e) {
   if (pid) Object.assign(db.produits.find(x => x.id === pid), p); else db.produits.push({ ...p, id: pid = ++seq, ordre: 99 })
   db.produit_emballages = db.produit_emballages.filter(x => x.produit_id !== pid).concat(e.map(x => ({ produit_id: pid, emballage_id: x.emballage_id, quantite: x.quantite })))
 }
+export async function majProduit(pid, patch) { admin() || deny(); Object.assign(db.produits.find(x => x.id === pid), patch) }
 export async function ajouterLivreur(l) { admin() || deny(); db.livreurs.push({ id: ++seq, actif: true, ...l }) }
 export async function majLivreur(lid, patch) { admin() || deny(); Object.assign(db.livreurs.find(l => l.id === lid), patch) }
 export async function evenements() {

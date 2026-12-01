@@ -15,6 +15,8 @@ button:disabled{opacity:.5;cursor:default}
 .app{max-width:1100px;margin:0 auto;padding:env(safe-area-inset-top) 16px calc(110px + env(safe-area-inset-bottom))}
 .top{display:flex;align-items:center;gap:12px;padding:14px 0 10px}
 .top .hi{flex:1}.hi small{display:block;color:var(--mute);font-size:13px}.hi b{font-family:"Baloo 2";font-size:22px;color:var(--choc);line-height:1.15;display:block}
+.back{width:auto!important;padding:0 14px 0 8px;display:flex!important;gap:2px;align-items:center;font-weight:800;color:var(--choc);font-size:15px}
+.back.sb{height:40px;margin:-4px 0 10px;box-shadow:none;background:var(--card);border:1.5px solid var(--line)}
 .ib,.back{width:46px;height:46px;border-radius:14px;background:var(--card);box-shadow:var(--sh);display:grid;place-items:center;position:relative;flex:none}
 .ib svg,.back svg{width:22px;height:22px;stroke:var(--choc);fill:none;stroke-width:2.2}
 .badge{position:absolute;top:-4px;right:-4px;background:var(--or);color:#fff;font-size:11px;font-weight:800;border-radius:9px;min-width:18px;height:18px;display:grid;place-items:center;padding:0 4px}
@@ -57,6 +59,10 @@ button:disabled{opacity:.5;cursor:default}
 .prod p{margin:0;font-size:13px;color:var(--mute);flex:1}
 .prod .ft{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
 .prod .ft b{white-space:nowrap}
+.camb{position:absolute;bottom:6px;right:6px;background:rgba(255,255,255,.92);color:var(--choc);border-radius:10px;padding:3px 8px;font-size:12px;font-weight:800;display:flex;gap:4px;align-items:center;cursor:pointer;font-family:"Nunito Sans"}
+.camb svg{width:15px;height:15px;stroke:var(--choc);fill:none;stroke-width:2.2}
+.camr{flex:none;width:44px;height:44px;border-radius:12px;border:1.5px dashed var(--or);display:grid;place-items:center;cursor:pointer;background:var(--or-soft)}
+.camr svg{width:20px;height:20px;stroke:var(--or);fill:none;stroke-width:2.2}
 .plus{width:42px;height:42px;border-radius:50%;background:var(--or);color:#fff;font-size:24px;font-weight:700;line-height:1;box-shadow:0 4px 10px rgba(234,106,44,.4);flex:none}
 .cart{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));width:min(560px,calc(100% - 24px));background:var(--choc);color:#fff;border-radius:20px;padding:10px 10px 10px 18px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);z-index:5}
 .cart .t{flex:1}.cart small{opacity:.85;font-size:13px;display:block}.cart .cta{margin:0}

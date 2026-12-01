@@ -39,14 +39,14 @@ export const Ico = ({ n, c, s = 2.2 }) => (
   <svg viewBox="0 0 24 24" style={c ? { stroke: c } : undefined} strokeWidth={s} fill="none" strokeLinecap="round" strokeLinejoin="round"><path d={P[n]} /></svg>
 )
 export const Back = ({ to }) => (
-  <button className="back" aria-label="Retour" onClick={() => (history.length > 1 ? history.back() : (location.hash = to || 'accueil'))}><Ico n="back" s={2.6} /></button>
+  <button className="back" aria-label="Retour" onClick={() => (history.length > 1 ? history.back() : (location.hash = to || 'accueil'))}><Ico n="back" s={2.6} /><span>Retour</span></button>
 )
 export const Top = ({ titre, sous, back = true, children }) => (
   <div className="top">{back && <Back />}<div className="hi"><small>{sous}</small><b>{titre}</b></div>{children}</div>
 )
 export const Sheet = ({ onClose, children }) => (
   <div className="sheet" onClick={e => e.target === e.currentTarget && onClose()} role="dialog" aria-modal="true">
-    <div className="in"><div className="grab" />{children}</div>
+    <div className="in"><div className="grab" /><button className="back sb" onClick={onClose}><Ico n="back" s={2.6} /><span>Retour</span></button>{children}</div>
   </div>
 )
 export const Chips = ({ options, value, onChange }) => (

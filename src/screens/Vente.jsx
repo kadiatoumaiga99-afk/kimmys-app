@@ -1,11 +1,14 @@
 import React, { useMemo, useState } from 'react'
 import api from '../api.js'
 import { useApp } from '../App.jsx'
-import { F, Ico, Top, Sheet, Chips, Photo, MOYENS, moyenNom, toInt, uuid, initiales } from '../util.jsx'
+import { F, Ico, Top, Sheet, Chips, Photo, MOYENS, moyenNom, toInt, uuid, initiales, compresser } from '../util.jsx'
 
 export default function Vente() {
-  const { ref, admin, me, toast } = useApp()
+  const { ref, admin, me, toast, reloadRef } = useApp()
   const [cat, setCat] = useState(0)
+  const photo = async (p, file) => {
+    try { toast('Envoi de la photo…'); const path = await api.uploadPhoto(await compresser(file, 800), 'produits'); await api.majProduit(p.id, { photo_path: path }); await reloadRef(); toast('Photo ajoutée') } catch (e) { toast(e.message, true) }
+  }
   const [q, setQ] = useState('')
   const [panier, setPanier] = useState({})
   const [ouvert, setOuvert] = useState(false)
@@ -33,15 +36,20 @@ export default function Vente() {
       <div className="grid" style={{ marginTop: 8 }}>
         {liste.map(p => (
           <div key={p.id} className="prod">
-            <button className="img" onClick={() => add(p.id)} aria-label={'Ajouter ' + p.nom}>
-              {ref.urls[p.photo_path] ? <img src={ref.urls[p.photo_path]} alt="" /> : initiales(p.nom)}
-              {panier[p.id] > 0 && <span className="q">×{panier[p.id]}</span>}
-            </button>
+            <div style={{ position: 'relative' }}>
+              <button className="img" style={{ width: '100%' }} onClick={() => add(p.id)} aria-label={'Ajouter ' + p.nom}>
+                {ref.urls[p.photo_path] ? <img src={ref.urls[p.photo_path]} alt="" /> : initiales(p.nom)}
+                {panier[p.id] > 0 && <span className="q">×{panier[p.id]}</span>}
+              </button>
+              {admin && <label className="camb"><Ico n="cam" />{p.photo_path ? 'Changer' : 'Photo'}
+                <input type="file" accept="image/*" hidden onChange={e => e.target.files[0] && photo(p, e.target.files[0])} /></label>}
+            </div>
             <h3>{p.nom}</h3><p>{p.composition}</p>
             <div className="ft"><b>{F(p.prix)}</b><button className="plus" onClick={() => add(p.id)} aria-label={'Ajouter ' + p.nom}>+</button></div>
           </div>))}
         {!liste.length && <div className="empty">Aucun produit trouvé.</div>}
       </div>
+      {admin && <a className="btn o" href="#plus-ventes" style={{ textDecoration: 'none', marginBottom: n > 0 ? 90 : 0 }}>Voir ou supprimer les ventes du jour</a>}
       {n > 0 && !ouvert && (
         <div className="cart"><div className="t"><small>{n} article{n > 1 ? 's' : ''}</small><b>{F(total)}</b></div>
           <button className="cta" onClick={() => setOuvert(true)}>Continuer →</button></div>)}

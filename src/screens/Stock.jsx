@@ -6,12 +6,16 @@ import { N, Ico, Top, Sheet, Chips, Photo, toNum, compresser } from '../util.jsx
 const ONGLETS = [['emballage', 'Emballages'], ['ingredient', 'Ingrédients'], ['energie', 'Énergie']]
 
 export default function Stock() {
-  const { ref, toast } = useApp()
+  const { ref, toast, reloadRef } = useApp()
   const [st, setSt] = useState(null)
+  const photo = async (s, file) => {
+    try { toast('Envoi de la photo…'); const p = await api.uploadPhoto(await compresser(file, 600), 'articles'); await api.majArticle(s.genre === 'emballage' ? 'emballage' : 'ingredient', s.id, { photo_path: p }); await reloadRef(); setN(x => x + 1); toast('Photo ajoutée') } catch (e) { toast(e.message, true) }
+  }
   const [tab, setTab] = useState('emballage')
   const [sel, setSel] = useState(null)
   const [n, setN] = useState(0)
   useEffect(() => { api.stock().then(setSt).catch(e => toast(e.message, true)) }, [n])
+  const prixU = s => +((s.genre === 'emballage' ? ref.emballages : ref.ingredients).find(x => x.id === s.id)?.dernier_prix_unitaire || 0)
   const liste = st ? st.filter(s => s.genre === tab) : []
   const nbAlertes = g => st ? st.filter(s => s.genre === g && s.alerte).length : 0
 
@@ -22,15 +26,17 @@ export default function Stock() {
       <div className="list">
         {st && !liste.length && <div className="empty">Aucun article.</div>}
         {liste.map(s => (
-          <button key={s.genre + s.id} className="row" onClick={() => setSel(s)}>
-            <Photo url={ref.urls[s.photo_path]} nom={s.nom} />
-            <div className="t"><b>{s.nom}</b><small>Alerte sous {N(s.seuil_alerte)} {s.unite}</small></div>
+          <div key={s.genre + s.id} className="row" role="button" tabIndex={0} onClick={() => setSel(s)}>
+            <label className="camr" title={s.photo_path ? 'Changer la photo' : 'Ajouter une photo'} onClick={e => e.stopPropagation()}>
+              {ref.urls[s.photo_path] ? <img src={ref.urls[s.photo_path]} alt="" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 12 }} /> : <Ico n="cam" />}
+              <input type="file" accept="image/*" hidden onChange={e => e.target.files[0] && photo(s, e.target.files[0])} /></label>
+            <div className="t"><b>{s.nom}</b><small>Alerte sous {N(s.seuil_alerte)} {s.unite}{prixU(s) ? ` · ${N(prixU(s))} F l'unité` : ''}</small></div>
             <span className="amt">{N(s.quantite)} <small className="muted">{s.unite}</small></span>
             {s.alerte ? <span className="pill p-bad">Bas</span> : <span className="pill p-ok">OK</span>}
-          </button>))}
+          </div>))}
       </div>
       <button className="btn o" onClick={() => setSel({ nouveau: true, genre: tab })}>+ Ajouter un article</button>
-      <p className="muted">Touchez un article pour compter le stock réel (inventaire), changer le seuil d'alerte ou ajouter sa photo.</p>
+      <p className="muted">Touchez l'appareil photo pour ajouter la photo d'un article. Touchez l'article pour compter le stock (inventaire), changer le seuil ou le prix.</p>
       {sel && <ArticleSheet s={sel} onClose={() => setSel(null)} onDone={() => setN(x => x + 1)} />}
     </section>
   )

@@ -662,7 +662,7 @@ on conflict (nom) do nothing;
 
 insert into emballages (nom, seuil_alerte) values
   ('Bol rond carton',30),('Carton box mixte',25),('Carton petit four blanc',10),('Cup carton individuel',30),
-  ('Pot sauce cup M',60),('Mini sauce cup',30),('Plateau aluminium XXL',5),('Cup sauce XXL',10),('Bol plastique M',20)
+  ('Cup sauce moyenne',60),('Cup sauce mini',30),('Plateau aluminium XXL',5),('Cup sauce XXL',10),('Bol plastique M',20)
 on conflict (nom) do nothing;
 
 insert into ingredients (nom, unite, type, categorie_depense_id)
@@ -699,17 +699,17 @@ on conflict (nom) do nothing;
 
 insert into produit_emballages (produit_id, emballage_id, quantite)
 select p.id, e.id, v.q from (values
-  ('Box nems panés 8 p.','Bol rond carton',1),('Box nems panés 8 p.','Pot sauce cup M',1),
-  ('Box nems panés 20 p.','Carton box mixte',1),('Box nems panés 20 p.','Pot sauce cup M',2),
-  ('Box nems simples 10 p.','Bol rond carton',1),('Box nems simples 10 p.','Pot sauce cup M',2),
-  ('Box nems simples 20 p.','Carton box mixte',1),('Box nems simples 20 p.','Pot sauce cup M',2),
-  ('Box mixte pané + simple','Carton box mixte',1),('Box mixte pané + simple','Pot sauce cup M',2),
-  ('Box mixte pané + tortilla','Carton box mixte',1),('Box mixte pané + tortilla','Pot sauce cup M',2),
-  ('Box mixte pané + tortilla + croque monsieur','Carton box mixte',1),('Box mixte pané + tortilla + croque monsieur','Pot sauce cup M',2),
-  ('Box tortilla','Bol rond carton',1),('Box tortilla','Pot sauce cup M',1),
-  ('Box petits fours 45 p.','Carton petit four blanc',1),('Box petits fours 45 p.','Pot sauce cup M',2),
-  ('Mini box individuelle 4 p.','Cup carton individuel',1),('Mini box individuelle 4 p.','Mini sauce cup',1),
-  ('Mini box individuelle 6 p.','Cup carton individuel',1),('Mini box individuelle 6 p.','Mini sauce cup',1),
+  ('Box nems panés 8 p.','Bol rond carton',1),('Box nems panés 8 p.','Cup sauce moyenne',1),
+  ('Box nems panés 20 p.','Carton box mixte',1),('Box nems panés 20 p.','Cup sauce moyenne',2),
+  ('Box nems simples 10 p.','Bol rond carton',1),('Box nems simples 10 p.','Cup sauce moyenne',2),
+  ('Box nems simples 20 p.','Carton box mixte',1),('Box nems simples 20 p.','Cup sauce moyenne',2),
+  ('Box mixte pané + simple','Carton box mixte',1),('Box mixte pané + simple','Cup sauce moyenne',2),
+  ('Box mixte pané + tortilla','Carton box mixte',1),('Box mixte pané + tortilla','Cup sauce moyenne',2),
+  ('Box mixte pané + tortilla + croque monsieur','Carton box mixte',1),('Box mixte pané + tortilla + croque monsieur','Cup sauce moyenne',2),
+  ('Box tortilla','Bol rond carton',1),('Box tortilla','Cup sauce moyenne',1),
+  ('Box petits fours 45 p.','Carton petit four blanc',1),('Box petits fours 45 p.','Cup sauce moyenne',2),
+  ('Mini box individuelle 4 p.','Cup carton individuel',1),('Mini box individuelle 4 p.','Cup sauce mini',1),
+  ('Mini box individuelle 6 p.','Cup carton individuel',1),('Mini box individuelle 6 p.','Cup sauce mini',1),
   ('Plateau nems panés XXL 40 p.','Plateau aluminium XXL',1),('Plateau nems panés XXL 40 p.','Cup sauce XXL',2),
   ('Nems panés précuits 12 p.','Bol plastique M',1),('Nems simples précuits 15 p.','Bol plastique M',1),
   ('Nems simples précuits 20 p.','Bol plastique M',1)

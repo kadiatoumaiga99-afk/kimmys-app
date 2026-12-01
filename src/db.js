@@ -139,6 +139,7 @@ export async function sauverProduit(p, emb) {
   ok(await sb.from('produit_emballages').delete().eq('produit_id', id))
   if (emb.length) ok(await sb.from('produit_emballages').insert(emb.map(e => ({ produit_id: id, emballage_id: e.emballage_id, quantite: e.quantite }))))
 }
+export async function majProduit(id, patch) { return ok(await sb.from('produits').update(patch).eq('id', id)) }
 export async function ajouterLivreur(l) { return ok(await sb.from('livreurs').insert(l)) }
 export async function majLivreur(id, patch) { return ok(await sb.from('livreurs').update(patch).eq('id', id)) }
 export async function evenements() { return ok(await sb.from('v_evenements').select('*').order('date_evenement')) }
