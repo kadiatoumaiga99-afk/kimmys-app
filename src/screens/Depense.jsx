@@ -4,11 +4,11 @@ import { useApp } from '../App.jsx'
 import { F, Sheet, Chips, MOYENS, toInt, toNum, today, dateCourte, compresser } from '../util.jsx'
 
 // Fiche « Nouvelle dépense » : libellé libre, montant, catégorie, payé avec l'avance ou la caisse, photo du reçu.
-export default function DepenseSheet({ onClose, onDone, jour }) {
+export default function DepenseSheet({ onClose, onDone, jour, evenementId }) {
   const passe = jour && jour < today()
   const { ref, admin, comptable, me, toast } = useApp()
   const [avs, setAvs] = useState([])
-  const [f, setF] = useState({ libelle: '', montant: '', categorie_id: '', paye: '', article: '', quantite: '', fournisseur_id: '', evenement_id: '', note: '' })
+  const [f, setF] = useState({ libelle: '', montant: '', categorie_id: '', paye: '', article: '', quantite: '', fournisseur_id: '', evenement_id: evenementId || '', note: '' })
   const [photo, setPhoto] = useState(null)
   const [busy, setBusy] = useState(false)
   const set = (k, v) => setF(x => ({ ...x, [k]: v }))

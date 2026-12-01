@@ -21,8 +21,8 @@ export default function Caisse() {
 
   useEffect(() => {
     if (!admin) return
-    Promise.all([api.soldes(), api.mouvements(jour), api.avances(jour), api.clotureDuJour(jour), api.mouvements(today().slice(0, 8) + '01'), api.profils()])
-      .then(([sol, depuis, av, clo, mois, pr]) => setD({ sol, depuis, mv: depuis.filter(m => m.date_heure.slice(0, 10) === jour), av, clo, epargneMois: mois.some(m => m.type === 'epargne' && !m.annule_le), pr }))
+    Promise.all([api.soldes(), api.mouvements(jour), api.avances(jour), api.clotureDuJour(jour), api.mouvements(today().slice(0, 8) + '01'), api.profils(), api.ventes(today().slice(0, 8) + '01'), api.depenses(today().slice(0, 8) + '01')])
+      .then(([sol, depuis, av, clo, mois, pr, vm, dm]) => setD({ ventesMois: vm.filter(x => !x.annule_le).reduce((s, x) => s + x.total, 0), depMois: dm.filter(x => !x.annule_le).reduce((s, x) => s + x.montant, 0), sol, depuis, mv: depuis.filter(m => m.date_heure.slice(0, 10) === jour), av, clo, epargneMois: mois.some(m => m.type === 'epargne' && !m.annule_le), pr }))
       .catch(e => toast(e.message, true))
   }, [n, jour])
 
@@ -73,6 +73,11 @@ export default function Caisse() {
             </div>))}
         </div>
         <div>
+          {d && <div className="card" style={{ marginBottom: 14 }}>
+            <div className="h"><b>Ce mois-ci</b></div>
+            <div className="line"><span>Ventes du mois</span><b className="up">{F(d.ventesMois)}</b></div>
+            <div className="line"><span>Dépenses du mois</span><b className="dn">{F(d.depMois)}</b></div>
+            <div className="line" style={{ fontSize: 17 }}><span>Ventes − dépenses</span><b className={d.ventesMois - d.depMois >= 0 ? 'up' : 'dn'}>{F(d.ventesMois - d.depMois)}</b></div></div>}
           <div className="sec"><h2>{auj ? 'Mouvements du jour' : 'Mouvements du ' + dateCourte(jour)}</h2></div>
           <div className="list">
             {d && !mv.length && <div className="empty">Aucun mouvement ce jour-là.</div>}

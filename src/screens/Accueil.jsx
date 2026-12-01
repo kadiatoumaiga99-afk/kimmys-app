@@ -37,6 +37,8 @@ export default function Accueil() {
     const best = Object.entries(q).sort((a, b) => b[1] - a[1])[0]
     return best && { p: ref.produits.find(p => p.id === +best[0]), n: best[1] }
   })()
+  // Sous-caisse événements : l'argent encaissé pour les événements pas encore terminés, moins leurs dépenses
+  const sousCaisse = d ? d.evs.filter(e => e.statut !== 'annule' && e.statut !== 'termine').reduce((s, e) => s + Math.max(0, e.encaisse - e.depenses), 0) : 0
   const evAVenir = d ? d.evs.filter(e => e.reste_a_encaisser > 0 && e.statut !== 'annule' && e.statut !== 'termine') : []
 
   return (
@@ -56,9 +58,9 @@ export default function Accueil() {
           </div>
           <div className="kpis">
             <div className="kpi"><small>{admin ? 'Dépenses du jour' : 'Mes dépenses du jour'}</small><b>{F(depJour)}</b></div>
-            <div className="kpi"><small>Ventes du mois</small><b>{F(ventesMois)}</b>{evol !== null && <small className={evol >= 0 ? 'up' : 'dn'} style={{ fontWeight: 700 }}>{evol >= 0 ? '+' : ''}{evol} % vs même période du mois dernier</small>}</div>
-            {admin && <div className="kpi"><small>Ventes − dépenses du mois</small><b className={ventesMois - depMois >= 0 ? '' : 'dn'}>{F(ventesMois - depMois)}</b></div>}
-            {admin && <button className="kpi" style={{ textAlign: 'left' }} onClick={() => (location.hash = 'caisse')}><small>Caisse (total)</small><b>{F(totalCaisse)}</b></button>}
+            {admin && <button className="kpi" style={{ textAlign: 'left' }} onClick={() => (location.hash = 'caisse')}><small>Caisse totale</small><b>{F(totalCaisse)}</b></button>}
+            <div className="kpi"><small>Ventes du jour</small><b>{F(sum(vJour))}</b></div>
+            {admin && <button className="kpi" style={{ textAlign: 'left' }} onClick={() => (location.hash = 'plus-evenements')}><small>Sous-caisse événements</small><b>{F(sousCaisse)}</b><small className="muted">dans la caisse totale</small></button>}
           </div>
         </div>
         <div>
