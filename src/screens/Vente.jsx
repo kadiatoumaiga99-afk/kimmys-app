@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import api from '../api.js'
 import { useApp } from '../App.jsx'
-import { F, Ico, Top, Sheet, Chips, Photo, MOYENS, moyenNom, toInt, uuid, initiales, compresser } from '../util.jsx'
+import { F, Ico, Top, Sheet, Chips, Photo, toInt, uuid, initiales, compresser, today, heure } from '../util.jsx'
 
 export default function Vente() {
   const { ref, admin, me, toast, reloadRef } = useApp()
@@ -22,9 +22,11 @@ export default function Vente() {
 
   if (fait) return <Fin fait={fait} onNew={() => { setFait(null); setPanier({}) }} />
 
+
   return (
     <section>
-      <Top titre="Nouvelle vente" sous="Commande reçue au téléphone ou au comptoir" />
+      <Top titre="Ventes" sous="Commande reçue au téléphone ou au comptoir" />
+      {admin && <VentesDuJour />}
       <label className="search"><Ico n="search" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher un produit…" aria-label="Chercher un produit" /></label>
       <div className="cats">
         <button className={'cat' + (!cat ? ' on' : '')} onClick={() => setCat(0)}><div className="c">★</div>Tout</button>
@@ -49,7 +51,7 @@ export default function Vente() {
           </div>))}
         {!liste.length && <div className="empty">Aucun produit trouvé.</div>}
       </div>
-      {admin && <a className="btn o" href="#plus-ventes" style={{ textDecoration: 'none', marginBottom: n > 0 ? 90 : 0 }}>Voir ou supprimer les ventes du jour</a>}
+      {n > 0 && <div style={{ height: 90 }} />}
       {n > 0 && !ouvert && (
         <div className="cart"><div className="t"><small>{n} article{n > 1 ? 's' : ''}</small><b>{F(total)}</b></div>
           <button className="cta" onClick={() => setOuvert(true)}>Continuer →</button></div>)}
@@ -100,7 +102,7 @@ function Finaliser({ panier, add, produits, onClose, onDone }) {
         `Total : ${F(net)}`,
         client.nom ? `Client : ${client.nom}${client.telephone ? ' · ' + client.telephone : ''}` : null,
         mode === 'livraison' ? `Livraison : ${client.quartier || '—'}${liv ? ' · ' + liv.nom : ''}` : 'Retrait sur place'].filter(Boolean).join('\n')
-      onDone({ texte, total: net })
+      onDone({ texte, total: net, id })
     } catch (e) { toast(e.message, true) } finally { setBusy(false) }
   }
 
@@ -156,6 +158,8 @@ function Finaliser({ panier, add, produits, onClose, onDone }) {
 }
 
 function Fin({ fait, onNew }) {
+  const { admin } = useApp()
+  const [supp, setSupp] = useState(false)
   const wa = 'https://wa.me/?text=' + encodeURIComponent(fait.texte)
   return (
     <section>
@@ -165,6 +169,44 @@ function Fin({ fait, onNew }) {
       <a className="btn g" href={wa} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>Envoyer sur WhatsApp</a>
       <button className="btn" onClick={onNew}>Nouvelle vente</button>
       <button className="btn o" onClick={() => (location.hash = 'accueil')}>Accueil</button>
+      {admin && (supp ? <SupprimerVente id={fait.id} onDone={onNew} onCancel={() => setSupp(false)} />
+        : <button className="btn r" onClick={() => setSupp(true)}>Erreur ? Supprimer cette vente</button>)}
     </section>
   )
+}
+
+// Supprimer une vente : un motif en un geste, l'argent et les emballages sont remis automatiquement
+export function SupprimerVente({ id, onDone, onCancel }) {
+  const { me, toast } = useApp()
+  const [motif, setMotif] = useState('Erreur de saisie'); const [busy, setBusy] = useState(false)
+  const go = async () => { setBusy(true); try { await api.annulerVente(id, motif.trim(), me.id); toast('Vente supprimée : argent et emballages remis'); onDone() } catch (e) { toast(e.message, true) } finally { setBusy(false) } }
+  return <div className="card" style={{ marginTop: 10, background: 'var(--bad-soft)' }}>
+    <b>Pourquoi supprimer ?</b>
+    <Chips options={[['Erreur de saisie', 'Erreur de saisie'], ['Client a annulé', 'Client a annulé'], ['Doublon', 'Vente en double']]} value={motif} onChange={setMotif} />
+    <input className="inp" style={{ marginTop: 8 }} value={motif} onChange={e => setMotif(e.target.value)} aria-label="Motif" />
+    <button className="btn r" disabled={busy || !motif.trim()} onClick={go}>Supprimer la vente</button>
+    <button className="btn o" onClick={onCancel}>Garder la vente</button>
+  </div>
+}
+
+function VentesDuJour() {
+  const { ref, toast } = useApp()
+  const [v, setV] = useState(null); const [open, setOpen] = useState(false); const [sel, setSel] = useState(null); const [n, setN] = useState(0)
+  useEffect(() => { api.ventes(today()).then(x => setV(x.filter(y => !y.annule_le))).catch(e => toast(e.message, true)) }, [n])
+  const pn = id => ref.produits.find(p => p.id === id)?.nom || '?'
+  if (!v) return null
+  return <>
+    <button className="row" style={{ marginBottom: 10 }} onClick={() => setOpen(true)}>
+      <div className="t"><b>Ventes d'aujourd'hui : {v.length} · {F(v.reduce((s, x) => s + x.total, 0))}</b><small>Touchez pour voir ou supprimer une vente</small></div>
+      <span className="pill p-or">Voir</span></button>
+    {open && <Sheet onClose={() => { setOpen(false); setSel(null) }}>
+      <h2>Ventes d'aujourd'hui</h2>
+      {!v.length && <p className="muted">Aucune vente aujourd'hui.</p>}
+      {v.map(x => <div key={x.id} className="card" style={{ marginTop: 8 }}>
+        <div className="line" style={{ padding: 0 }}><span><b>{heure(x.created_at)}{x.client_nom ? ' · ' + x.client_nom : ''}</b><br /><small className="muted">{x.vente_lignes.map(l => `${l.quantite} × ${pn(l.produit_id)}`).join(', ')}</small></span><b>{F(x.total)}</b></div>
+        {sel === x.id ? <SupprimerVente id={x.id} onDone={() => { setSel(null); setN(k => k + 1) }} onCancel={() => setSel(null)} />
+          : <button className="btn sm r" onClick={() => setSel(x.id)}>Supprimer</button>}
+      </div>)}
+    </Sheet>}
+  </>
 }

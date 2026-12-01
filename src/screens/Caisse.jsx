@@ -7,6 +7,7 @@ const decaler = (j, n) => new Date(new Date(j + 'T00:00:00Z').getTime() + n * 86
 // heure utilisée quand on ajoute une ligne sur un jour passé
 const horodatage = j => (j < today() ? { date_heure: j + 'T18:00:00Z' } : {})
 import DepenseSheet from './Depense.jsx'
+import { SupprimerVente } from './Vente.jsx'
 
 export default function Caisse() {
   const { admin, comptable, ref, me, toast } = useApp()
@@ -228,6 +229,7 @@ function DetailSheet({ m, tous, onClose, onDone }) {
       {m.categorie_id && <div className="line"><span>Catégorie</span><b>{ref.categoriesDepense.find(c => c.id === m.categorie_id)?.nom}</b></div>}
       {url && <img src={url} alt="Justificatif" style={{ width: '100%', borderRadius: 14, marginTop: 10 }} />}
       {m.annule_le ? <p className="pill p-bad" style={{ marginTop: 12 }}>Annulé : {m.motif_annulation}</p>
+        : m.vente_id ? <SupprimerVente id={m.vente_id} onDone={() => { onDone(); onClose() }} onCancel={onClose} />
         : auto ? <p className="muted">Pour annuler, passez par la vente ou la dépense d'origine (Menu &gt; Ventes / Dépenses).</p>
           : <><p className="muted">Pour modifier une ligne : annulez-la, puis ajoutez la bonne.</p><label className="f" htmlFor="am">Annuler ce mouvement (motif)</label><input className="inp" id="am" value={motif} onChange={e => setMotif(e.target.value)} />
             <button className="btn r" disabled={busy || !motif.trim()} onClick={() => run(async () => { for (const x of m.transfert_groupe ? tous.filter(t => t.transfert_groupe === m.transfert_groupe) : [m]) await api.annulerMouvement(x.id, motif, me.id) }, 'Mouvement annulé')}>Annuler le mouvement</button></>}
