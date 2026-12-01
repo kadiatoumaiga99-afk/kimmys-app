@@ -25,8 +25,10 @@ export default function Accueil() {
   const sum = (a, k = 'total') => a.reduce((s, x) => s + (x[k] || 0), 0)
   const depJour = d ? sum(d.deps.filter(x => x.date_jour === j), 'montant') : 0
   const ventesMois = d ? sum(d.vMois) : 0, depMois = d ? sum(d.deps, 'montant') : 0
-  const prec = d ? sum(d.vPrec) : 0
-  const evol = prec ? Math.round((ventesMois / prec - 1) * 100) : null
+  // comparaison à la même période du mois dernier (du 1er au même jour), seulement s'il y a déjà des ventes ce mois-ci
+  const jourN = new Date().getDate()
+  const prec = d ? sum(d.vPrec.filter(v => new Date(v.created_at).getDate() <= jourN)) : 0
+  const evol = prec && ventesMois ? Math.round((ventesMois / prec - 1) * 100) : null
   const alertes = d ? d.st.filter(s => s.alerte) : []
   const totalCaisse = d ? sum(d.sol, 'solde') : 0
   const top = (() => {
@@ -54,7 +56,7 @@ export default function Accueil() {
           </div>
           <div className="kpis">
             <div className="kpi"><small>{admin ? 'Dépenses du jour' : 'Mes dépenses du jour'}</small><b>{F(depJour)}</b></div>
-            <div className="kpi"><small>Ventes du mois</small><b>{F(ventesMois)}</b>{evol !== null && <small className={evol >= 0 ? 'up' : 'dn'} style={{ fontWeight: 700 }}>{evol >= 0 ? '+' : ''}{evol} % vs mois dernier</small>}</div>
+            <div className="kpi"><small>Ventes du mois</small><b>{F(ventesMois)}</b>{evol !== null && <small className={evol >= 0 ? 'up' : 'dn'} style={{ fontWeight: 700 }}>{evol >= 0 ? '+' : ''}{evol} % vs même période du mois dernier</small>}</div>
             {admin && <div className="kpi"><small>Ventes − dépenses du mois</small><b className={ventesMois - depMois >= 0 ? '' : 'dn'}>{F(ventesMois - depMois)}</b></div>}
             {admin && <button className="kpi" style={{ textAlign: 'left' }} onClick={() => (location.hash = 'caisse')}><small>Caisse (total)</small><b>{F(totalCaisse)}</b></button>}
           </div>
