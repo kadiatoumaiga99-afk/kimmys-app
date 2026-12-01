@@ -76,7 +76,7 @@ export default function Caisse() {
           <div className="sec"><h2>{auj ? 'Mouvements du jour' : 'Mouvements du ' + dateCourte(jour)}</h2></div>
           <div className="list">
             {d && !mv.length && <div className="empty">Aucun mouvement ce jour-là.</div>}
-            {mv.map(m => <Mvt key={m.id} m={m} onClick={() => setSheet({ k: 'detail', m })} />)}
+            {mv.map(m => <Mvt key={m.id} m={m} onClick={() => setSheet({ k: 'detail', m })} onSuppr={() => setSheet({ k: 'suppr', m })} />)}
           </div>
         </div>
       </div>
@@ -86,20 +86,23 @@ export default function Caisse() {
       {sheet?.k === 'entree' && <EntreeSheet jour={jour} onClose={() => setSheet(null)} onDone={refresh} />}
       {sheet?.k === 'retour' && <RetourSheet a={sheet.a} onClose={() => setSheet(null)} onDone={refresh} />}
       {sheet?.k === 'cloture' && d && <ClotureSheet d={d} solde={solde} onClose={() => setSheet(null)} onDone={refresh} />}
+      {sheet?.k === 'suppr' && <Sheet onClose={() => setSheet(null)}><h2>Supprimer cette vente ?</h2><p className="muted" style={{ margin: 0 }}>{sheet.m.libelle || 'Vente'} · {F(sheet.m.montant)}. L'argent sort de la caisse et les emballages reviennent dans le stock.</p>
+        <SupprimerVente id={sheet.m.vente_id} onDone={() => { setSheet(null); refresh() }} onCancel={() => setSheet(null)} /></Sheet>}
       {sheet?.k === 'detail' && <DetailSheet m={sheet.m} tous={d?.mv || []} onClose={() => setSheet(null)} onDone={refresh} />}
     </section>
   )
 }
 
 const style = m => m.montant > 0 ? ['var(--ok-soft)', 'var(--ok)', 'up'] : m.type === 'transfert' ? ['var(--warn-soft)', 'var(--warn)', 'swap'] : m.type === 'avance' ? ['var(--or-soft)', 'var(--or)', 'wallet'] : ['var(--bad-soft)', 'var(--bad)', 'down']
-function Mvt({ m, onClick }) {
+function Mvt({ m, onClick, onSuppr }) {
   const [bg, c, ic] = style(m)
   return (
-    <button className="row" onClick={onClick} style={m.annule_le ? { opacity: .5 } : undefined}>
+    <div className="row" role="button" tabIndex={0} onClick={onClick} style={m.annule_le ? { opacity: .5, cursor: 'pointer' } : { cursor: 'pointer' }}>
       <div className="dot" style={{ background: bg }}><Ico n={ic} c={c} /></div>
       <div className="t"><b>{m.libelle || TYPES[m.type]}</b><small>{TYPES[m.type]} · {heure(m.date_heure)}{m.justificatif_path ? ' · reçu' : ''}{m.annule_le ? ' · ANNULÉ' : ''}</small></div>
       <span className={'amt ' + (m.montant > 0 ? 'up' : 'dn')} style={m.annule_le ? { textDecoration: 'line-through' } : undefined}>{m.montant > 0 ? '+' : '−'}{F(Math.abs(m.montant))}</span>
-    </button>
+      {onSuppr && m.vente_id && !m.annule_le && <button className="trash" aria-label="Supprimer la vente" onClick={e => { e.stopPropagation(); onSuppr() }}><Ico n="trash" c="var(--bad)" /></button>}
+    </div>
   )
 }
 
