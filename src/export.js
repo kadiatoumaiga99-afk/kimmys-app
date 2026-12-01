@@ -2,7 +2,7 @@
 import api from './api.js'
 import { TYPES, moyenNom, MOYENS } from './util.jsx'
 
-export const LIVRETS = [['caisse', 'Caisse'], ['ventes', 'Ventes'], ['depenses', 'Dépenses'], ['production', 'Production'], ['stock', 'Stock']]
+export const LIVRETS = [['caisse', 'Caisse'], ['marges', 'Marges'], ['ventes', 'Ventes'], ['depenses', 'Dépenses'], ['production', 'Production'], ['stock', 'Stock']]
 
 const finMois = mois => { const [y, m] = mois.split('-').map(Number); return new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10) }
 const jour = iso => { const d = new Date(iso.length === 10 ? iso + 'T00:00:00Z' : iso); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())) }
@@ -25,26 +25,65 @@ export async function exporterMois(mois, choix, ref) {
   }
   const titre = t => [[`Kimmy's · ${t} · ${new Date(debut + 'T00:00:00Z').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' })}`], []]
 
+  const nomMois = new Date(debut + 'T00:00:00Z').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+
   if (choix.includes('caisse')) {
+    // Même présentation que les livrets de KIM : DATE | LIBELLE | ENTREE | SORTIE | SOLDE, une seule caisse
     const depuis = await api.mouvements(debut)                       // du début du mois à aujourd'hui
     const soldes = await api.soldes()
     const actifs = depuis.filter(m => !m.annule_le)
-    const mv = depuis.filter(m => m.date_heure < fin + 'T00:00:00Z').sort((a, b) => a.date_heure.localeCompare(b.date_heure))
-    const res = MOYENS.map(([m, l]) => {
-      const actuel = soldes.find(s => s.moyen === m)?.solde || 0
-      const debutSolde = actuel - actifs.filter(x => x.moyen === m).reduce((s, x) => s + x.montant, 0)
-      const duMois = actifs.filter(x => x.moyen === m && x.date_heure < fin + 'T00:00:00Z')
-      const ent = duMois.filter(x => x.montant > 0).reduce((s, x) => s + x.montant, 0)
-      const sor = -duMois.filter(x => x.montant < 0).reduce((s, x) => s + x.montant, 0)
-      return [l, debutSolde, ent, sor, debutSolde + ent - sor]
+    const total = soldes.reduce((s, x) => s + (+x.solde || 0), 0)
+    // le solde de départ saisi dans l'appli compte comme « Report »
+    const report = total - actifs.filter(x => x.type !== 'solde_initial').reduce((s, x) => s + x.montant, 0)
+    const duMois = actifs.filter(m => m.date_heure < fin + 'T00:00:00Z' && m.type !== 'transfert' && m.type !== 'solde_initial')
+      .sort((a, b) => a.date_heure.localeCompare(b.date_heure))
+    // les ventes d'un même jour sont regroupées en une ligne « TOTAL VENTE »
+    const lignes = []
+    duMois.forEach(m => {
+      const j = m.date_heure.slice(0, 10)
+      if (m.type === 'vente') {
+        const l = lignes.find(x => x.vente && x.j === j)
+        if (l) { l.montant += m.montant; return }
+        lignes.push({ j, vente: true, libelle: 'TOTAL VENTE', montant: m.montant, recette: true })
+      } else lignes.push({ j, libelle: m.libelle || cat(m.categorie_id) || TYPES[m.type] || m.type, montant: m.montant, recette: m.type === 'acompte_evenement' })
     })
-    const tot = res.reduce((t, r) => t.map((v, i) => i ? v + r[i] : 'TOTAL'), ['TOTAL', 0, 0, 0, 0])
-    feuille('Caisse', [...titre('Livret de caisse'),
-      ['Moyen', 'Solde début de mois', 'Entrées', 'Sorties', 'Solde fin de mois'], ...res, tot, [],
+    let solde = report
+    const rows = lignes.map(l => { solde += l.montant; return [jour(l.j), l.libelle, l.montant > 0 ? l.montant : '', l.montant < 0 ? -l.montant : '', solde] })
+    const recettes = lignes.filter(l => l.recette && l.montant > 0).reduce((s, l) => s + l.montant, 0)
+    const sorties = -lignes.filter(l => l.montant < 0).reduce((s, l) => s + l.montant, 0)
+    const parMoyen = MOYENS.map(([m, l]) => {
+      const actuel = +(soldes.find(s => s.moyen === m)?.solde || 0)
+      return [l, actuel - actifs.filter(x => x.moyen === m && x.date_heure >= fin + 'T00:00:00Z').reduce((s, x) => s + x.montant, 0)]
+    })
+    feuille('Caisse', [[`Livret de caisse ${nomMois}`], [], ['', '', 'CAISSE'],
+      ['DATE', 'LIBELLE', 'ENTREE', 'SORTIE', 'SOLDE'], ['', 'Report', '', '', report], ...rows, [],
+      ['', 'vente total ( Recettes )', recettes], ['', 'TOTAL DEPENSES', '', sorties], ['', '', 'Resultat', recettes - sorties],
+      ['', 'A Reporter', '', '', solde], [], ['', 'Détail du solde fin de mois'], ...parMoyen.map(([l, v]) => ['', l, '', '', v])],
+      [12, 34, 14, 14, 14])
+    feuille('Caisse détail', [...titre('Tous les mouvements de caisse'),
       ['Date', 'Heure', 'Type', 'Libellé', 'Catégorie', 'Moyen', 'Entrée', 'Sortie', 'Événement', 'Saisi par', 'Annulé'],
-      ...mv.map(m => [jour(m.date_heure), hh(m.date_heure), TYPES[m.type] || m.type, m.libelle || '', cat(m.categorie_id), moyenNom(m.moyen),
+      ...depuis.filter(m => m.date_heure < fin + 'T00:00:00Z').sort((a, b) => a.date_heure.localeCompare(b.date_heure)).map(m => [jour(m.date_heure), hh(m.date_heure), TYPES[m.type] || m.type, m.libelle || '', cat(m.categorie_id), moyenNom(m.moyen),
         m.montant > 0 ? m.montant : '', m.montant < 0 ? -m.montant : '', ev(m.evenement_id), qui(m.created_by), m.annule_le ? 'Oui : ' + (m.motif_annulation || '') : ''])],
       [12, 8, 20, 32, 20, 14, 12, 12, 18, 16, 20])
+  }
+
+  if (choix.includes('marges')) {
+    // Comme l'onglet MARGES des livrets : produits frais + stock = coût de production ; le reste = dépenses générales
+    const [v, d] = await Promise.all([api.ventes(debut, fin), api.depenses(debut)])
+    const genre = id => { const n = (cat(id) || '').toLowerCase(); return /mati|gaz|charbon/.test(n) ? 'frais' : /emballage/.test(n) ? 'stock' : 'gen' }
+    const jours = {}
+    const J = j => (jours[j] ||= { frais: 0, stock: 0, gen: 0, vente: 0 })
+    d.filter(x => !x.annule_le && x.date_jour < fin).forEach(x => { J(x.date_jour)[genre(x.categorie_id)] += x.montant })
+    v.filter(x => !x.annule_le).forEach(x => { J(x.created_at.slice(0, 10)).vente += x.total })
+    const rows = Object.keys(jours).sort().map(j => { const x = jours[j], cp = x.frais + x.stock; return [jour(j), x.frais || '', x.stock || '', cp || '', x.gen || '', x.vente || '', x.vente - cp] })
+    const T = k => Object.values(jours).reduce((s, x) => s + x[k], 0)
+    const cp = T('frais') + T('stock'), brut = T('vente') - cp
+    feuille('MARGES', [['Calculs des Marges · ' + nomMois], [],
+      ['DATE', 'DEPENSES EN PRODUITS FRAIS', 'DEPENSES EN STOCK', 'COUT DE PRODUCTION', 'DEPENSES GENERALES', 'TOTAL VENTE', 'BENEFICES'], ...rows,
+      ['TOTAL', T('frais'), T('stock'), cp, T('gen'), T('vente'), brut], [],
+      ['Benefice brut : Ventes - Cout de production', brut], ['Benefice net : Benefice brut - Depenses generales', brut - T('gen')], [],
+      ['Produits frais = matières premières, gaz/charbon. Stock = emballages. Générales = tout le reste.']],
+      [14, 24, 20, 20, 20, 14, 14])
   }
 
   if (choix.includes('ventes')) {
