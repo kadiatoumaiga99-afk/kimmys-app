@@ -38,7 +38,7 @@ const db = {
   recette_lignes: [{ id: 1, recette_id: 1, ingredient_id: 1, quantite: 3 }, { id: 2, recette_id: 1, ingredient_id: 3, quantite: 2 }, { id: 3, recette_id: 1, ingredient_id: 2, quantite: 1 }, { id: 4, recette_id: 1, ingredient_id: 11, quantite: 1 }, { id: 5, recette_id: 1, ingredient_id: 9, quantite: 2 }],
   evenements: [{ id: 'ev1', nom: 'Mariage (exemple)', date_evenement: new Date(Date.now() + 6 * 864e5).toISOString().slice(0, 10), lieu: 'Bamako', montant_total: 300000, statut: 'a_venir', created_at: T() }],
   clients: [], ventes: [], vente_lignes: [], vente_paiements: [], avances: [], depenses: [], productions: [], production_lignes: [], clotures: [],
-  caisse: [['especes', 150000], ['orange_money', 250000], ['wave', 120000], ['banque', 500000]].map(([moyen, montant]) => ({ id: id(), date_heure: T(), type: 'solde_initial', moyen, montant, libelle: 'Solde de départ (démo)', created_by: 'u-hadi' })),
+  caisse: [['especes', 150000]].map(([moyen, montant]) => ({ id: id(), date_heure: T(), type: 'solde_initial', moyen, montant, libelle: 'Solde de départ (démo)', created_by: 'u-hadi' })),
   stock: emb.map(e => ({ id: id(), date_heure: T(), emballage_id: e.id, quantite: e.id === 1 ? 12 : 60, motif: 'inventaire' })).concat(ing.map(i => ({ id: id(), date_heure: T(), ingredient_id: i.id, quantite: i.id === 4 ? 0 : 3, motif: 'inventaire' })))
 }
 let seq = 100
