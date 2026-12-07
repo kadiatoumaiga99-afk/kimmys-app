@@ -8,6 +8,7 @@ import Caisse from './screens/Caisse.jsx'
 import Production from './screens/Production.jsx'
 import Stock from './screens/Stock.jsx'
 import Plus from './screens/Plus.jsx'
+import DepenseSheet from './screens/Depense.jsx'
 
 const Ctx = createContext(null)
 export const useApp = () => useContext(Ctx)
@@ -25,6 +26,7 @@ export default function App() {
   const [r, setR] = useState(route())
   const [msg, setMsg] = useState(null)
   const [erreur, setErreur] = useState(null)
+  const [dep, setDep] = useState(false)
 
   useEffect(() => {
     api.session().then(setSess)
@@ -53,20 +55,21 @@ export default function App() {
   if (!me || !ref) return <div className="login"><div className="hero" /><p className="muted" style={{ textAlign: 'center' }}>Chargement…</p></div>
 
   const admin = ['gerante', 'comptable'].includes(me.role)
-  const ctx = { me, ref, admin, comptable: me.role === 'comptable', toast, sous: r.sous, reloadRef: async () => setRef(await api.referentiel(admin)) }
+  const ctx = { me, ref, admin, comptable: admin, toast, sous: r.sous, reloadRef: async () => setRef(await api.referentiel(admin)) }
   const Ecran = ECRANS[r.page]
-  const nav = [['accueil', 'home', 'Accueil'], ['caisse', 'caisse', 'Caisse'], ['vente', 'plus', 'Ventes'], ['stock', 'stock', 'Stock'], ['plus', 'menu', 'Menu']]
-    .filter(n => n[0] !== 'caisse' || admin)
+  // Barre du bas : les deux gestes du quotidien au milieu, Vente et Dépense
+  const nav = [['accueil', 'home', 'Accueil'], admin ? ['caisse', 'caisse', 'Caisse'] : ['stock', 'stock', 'Stock'], ['vente', 'plus', 'Vente'], ['depense', 'down', 'Dépense'], ['plus', 'menu', 'Menu']]
 
   return (
     <Ctx.Provider value={ctx}>
       {api.DEMO && <div className="demo">Mode démo : données d'exemple, rien n'est enregistré</div>}
       <div className="app"><Ecran key={r.page + r.sous} /></div>
       <nav className="nav" aria-label="Navigation">
-        {nav.map(([p, ico, label]) => p === 'vente'
-          ? <button key={p} className="mid" onClick={() => (location.hash = 'vente')}><span><Ico n="plus" s={2.6} /></span>{label}</button>
+        {nav.map(([p, ico, label]) => p === 'vente' || p === 'depense'
+          ? <button key={p} className={'mid' + (p === 'depense' ? ' dep' : '')} onClick={() => (p === 'vente' ? (location.hash = 'vente') : setDep(true))}><span><Ico n={ico} s={2.6} /></span>{label}</button>
           : <button key={p} className={r.page === p ? 'on' : ''} onClick={() => (location.hash = p)}><Ico n={ico} s={2} />{label}</button>)}
       </nav>
+      {dep && <DepenseSheet onClose={() => setDep(false)} onDone={() => (location.hash = admin ? 'caisse' : 'accueil')} />}
       {msg && <div className={'toast' + (msg.err ? ' err' : '')} role="status">{msg.t}</div>}
     </Ctx.Provider>
   )

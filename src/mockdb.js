@@ -109,7 +109,7 @@ export async function soldes() {
 }
 export async function mouvements(depuis) { if (!admin()) return []; return wait(db.caisse.filter(c => c.date_heure >= depuis).sort((a, b) => b.date_heure.localeCompare(a.date_heure))) }
 export async function ajouterMouvements(rows) {
-  for (const r of rows) if (!(role() === 'comptable' || (admin() && r.montant > 0))) deny()
+  for (const r of rows) if (!(admin() || (admin() && r.montant > 0))) deny()
   rows.forEach(r => db.caisse.push({ id: id(), date_heure: T(), created_by: me.id, ...r }))
 }
 export async function annulerMouvement(mid, motif, uid) { admin() || deny(); Object.assign(db.caisse.find(c => c.id === mid), ann(uid, motif)) }
@@ -124,10 +124,10 @@ const vAvance = a => {
 }
 export async function avances(date) { return wait(db.avances.filter(a => a.date_jour === date && (admin() || a.remise_a === me.id)).map(vAvance)) }
 export async function creerAvance(a) {
-  role() === 'comptable' || deny(); const x = { id: id(), date_jour: D(), moyen: 'especes', cloturee: false, created_at: T(), ...a }
+  admin() || deny(); const x = { id: id(), date_jour: D(), moyen: 'especes', cloturee: false, created_at: T(), ...a }
   db.avances.push(x); db.caisse.push({ id: id(), date_heure: T(), type: 'avance', moyen: x.moyen, montant: -x.montant, libelle: 'Avance courses ' + (x.remise_a_nom || ''), avance_id: x.id, created_by: me.id })
 }
-export async function cloturerAvance(aid) { role() === 'comptable' || deny(); db.avances.find(a => a.id === aid).cloturee = true }
+export async function cloturerAvance(aid) { admin() || deny(); db.avances.find(a => a.id === aid).cloturee = true }
 export async function depenses(depuis) { return wait(db.depenses.filter(d => d.date_jour >= depuis && (admin() || d.created_by === me.id)).sort((a, b) => b.created_at.localeCompare(a.created_at))) }
 function insererDepense(d) {
   const x = { id: id(), date_jour: D(), moyen: 'especes', created_at: T(), created_by: me.id, ...d }
@@ -136,7 +136,7 @@ function insererDepense(d) {
   if (x.quantite > 0 && (x.ingredient_id || x.emballage_id)) db.stock.push({ id: id(), date_heure: T(), ingredient_id: x.ingredient_id, emballage_id: x.emballage_id, quantite: x.quantite, motif: 'achat', depense_id: x.id })
   return x
 }
-export async function creerDepense(d) { if (!d.avance_id && role() !== 'comptable') deny(); insererDepense(d) }
+export async function creerDepense(d) { if (!d.avance_id && !admin()) deny(); insererDepense(d) }
 export async function annulerDepense(did, motif, uid) {
   admin() || deny(); Object.assign(db.depenses.find(d => d.id === did), ann(uid, motif))
   db.caisse.filter(c => c.depense_id === did && actif(c)).forEach(c => Object.assign(c, ann(uid, motif)))
@@ -153,7 +153,7 @@ export async function creerProduction(p, lignes) {
     const l = { id: ++seq, ...l0, production_id: pr.id }
     if (l.ingredient_id && !l.libelle) l.libelle = db.ingredients.find(i => i.id === l.ingredient_id).nom
     if (l.achete && l.prix > 0) {
-      if (!l.avance_id && role() !== 'comptable') throw new Error("Achat payé directement depuis la caisse : seule la comptable peut l'enregistrer. Choisir « Avance du matin ».")
+      if (!l.avance_id && !admin()) throw new Error("Achat payé directement depuis la caisse : seule la comptable peut l'enregistrer. Choisir « Avance du matin ».")
       l.categorie_id = l.categorie_id || db.ingredients.find(i => i.id === l.ingredient_id)?.categorie_depense_id || 11
       l.depense_id = insererDepense({ date_jour: pr.date_jour, libelle: l.libelle, categorie_id: l.categorie_id, montant: l.prix, moyen: l.moyen || 'especes', avance_id: l.avance_id, evenement_id: pr.evenement_id, production_id: pr.id, ingredient_id: l.ingredient_id, quantite: l.quantite }).id
     }

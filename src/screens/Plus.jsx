@@ -373,7 +373,7 @@ function Equipe() {
           <div style={{ marginTop: 8 }}><Chips options={Object.entries(ROLES)} value={p.role} onChange={v => p.id !== me.id && maj(p.id, { role: v })} /></div>
           {p.id !== me.id && <button className="lnk" style={{ marginTop: 8 }} onClick={() => maj(p.id, { actif: !p.actif })}>{p.actif ? 'Bloquer l\'accès' : 'Rendre l\'accès'}</button>}
         </div>))}</div>
-      <p className="muted">Gérante et comptable voient tout ; seule la comptable sort l'argent de la caisse. Stock : ventes, stock, production et ses propres dépenses, sans la caisse ni les marges. Pour créer un nouveau compte : Supabase &gt; Authentication &gt; Users (identifiant prénom@kimmys.app).</p>
+      <p className="muted">Gérante et comptable voient tout et peuvent sortir l'argent de la caisse. Stock : ventes, stock, production et ses propres dépenses, sans la caisse ni les marges. Pour créer un nouveau compte : Supabase &gt; Authentication &gt; Users (identifiant prénom@kimmys.app).</p>
     </section>
   )
 }

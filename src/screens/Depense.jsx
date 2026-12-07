@@ -80,19 +80,19 @@ export default function DepenseSheet({ onClose, onDone, jour: jour0, evenementId
         <input type="date" value={jour} max={today()} onChange={e => e.target.value && setJour(e.target.value)} aria-label="Date de la dépense" />
       </label>
       <p className="muted" style={{ margin: 0 }}>Pour les achats de la production, utilisez plutôt la fiche production : ils arrivent ici tout seuls.</p>
+      <label className="f">Payé avec</label>
+      {options.length ? <Chips options={options} value={f.paye} onChange={v => set('paye', v)} />
+        : <p className="muted">Pas d'avance aujourd'hui. Demandez à KIM ou Hadizatou de vous remettre une avance : seules elles peuvent sortir l'argent de la caisse.</p>}
+      {String(f.paye).startsWith('ev:') && <>
+        <label className="f">Cette dépense est pour</label>
+        <Chips options={[['ev', "L'événement"], ['service', 'Tout le service']]} value={pour} onChange={setPour} />
+        <p className="muted" style={{ margin: '4px 0 0' }}>{pour === 'ev' ? "Elle compte dans les dépenses de l'événement." : "Elle ne compte pas dans le bénéfice de l'événement, mais l'argent sort bien de sa caisse."}</p></>}
       <label className="f" htmlFor="dl">Libellé</label>
       <input className="inp" id="dl" value={f.libelle} onChange={e => set('libelle', e.target.value)} placeholder="Ce qu'on a payé (ex. Impression étiquettes)" />
       <label className="f" htmlFor="dm">Montant</label>
       <input className="inp" id="dm" inputMode="numeric" value={f.montant} onChange={e => set('montant', e.target.value)} placeholder="0" />
       <label className="f">Catégorie</label>
       <Chips options={ref.categoriesDepense.filter(c => c.actif).map(c => [c.id, c.nom])} value={+f.categorie_id} onChange={v => set('categorie_id', v)} />
-      <label className="f">Payé avec</label>
-      {options.length ? <Chips options={options} value={f.paye} onChange={v => set('paye', v)} />
-        : <p className="muted">Pas d'avance aujourd'hui. Demandez à Hadizatou de vous remettre une avance : seule la comptable peut sortir l'argent de la caisse.</p>}
-      {String(f.paye).startsWith('ev:') && <>
-        <label className="f">Cette dépense est pour</label>
-        <Chips options={[['ev', "L'événement"], ['service', 'Tout le service']]} value={pour} onChange={setPour} />
-        <p className="muted" style={{ margin: '4px 0 0' }}>{pour === 'ev' ? "Elle compte dans les dépenses de l'événement." : "Elle ne compte pas dans le bénéfice de l'événement, mais l'argent sort bien de sa caisse."}</p></>}
       <details style={{ marginTop: 14 }}>
         <summary style={{ fontWeight: 700, cursor: 'pointer' }}>Article acheté (met le stock à jour)</summary>
         <select className="inp" style={{ marginTop: 8 }} value={f.article} onChange={e => choisirArticle(e.target.value)} aria-label="Article">
