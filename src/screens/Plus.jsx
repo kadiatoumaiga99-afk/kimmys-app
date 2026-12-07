@@ -164,8 +164,8 @@ function Evenements() {
         {liste.map(e => (
           <button key={e.id} className="row" onClick={() => setVue(e)}>
             <div className="dot"><Ico n="cal" c="var(--or)" /></div>
-            <div className="t"><b>{e.client_nom || e.nom}</b>
-              <small>{e.date_evenement ? dateCourte(e.date_evenement) : 'Date à fixer'}{e.heure_livraison ? ' · ' + e.heure_livraison : ''} · {e.nom}</small>
+            <div className="t"><b>{e.client_nom ? e.client_nom + ' · ' + e.nom : e.nom}</b>
+              <small>{e.date_evenement ? dateCourte(e.date_evenement) : 'Date à fixer'}{e.heure_livraison ? ' · ' + e.heure_livraison : ''}{e.lieu ? ' · ' + e.lieu : ''}</small>
               <small>Payé {F(e.encaisse)} sur {F(e.montant_total)}</small></div>
             {e.reste_a_encaisser > 0 ? <span className="amt" style={{ color: 'var(--or)' }}>Reste {F(e.reste_a_encaisser)}</span> : <span className="pill p-ok">Soldé</span>}
           </button>))}
@@ -184,12 +184,13 @@ function EvenementForm({ ed, setEd, onDone }) {
       <h2>{ed.id ? 'Modifier la précommande' : 'Nouvelle précommande'}</h2>
       {champ('client_nom', 'Nom du client')}
       {champ('client_tel', 'Numéro du client', { inputMode: 'tel' })}
-      {champ('nom', 'Quoi ? (ex. Mariage, 200 petits fours)')}
+      {champ('nom', 'Objet', { placeholder: 'ex. Fiançailles, Baptême, Cérémonie…' })}
+      <div className="chips" style={{ marginTop: 6 }}>{['Fiançailles', 'Mariage', 'Baptême', 'Anniversaire', 'Cérémonie'].map(o => <button key={o} className={'chip' + (ed.nom === o ? ' on' : '')} onClick={() => setEd({ ...ed, nom: o })}>{o}</button>)}</div>
       <div style={{ display: 'flex', gap: 8 }}>
         <div style={{ flex: 1 }}><label className="f" htmlFor="ev-d">Date de livraison</label><input className="inp" id="ev-d" type="date" value={ed.date_evenement || ''} onChange={e => setEd({ ...ed, date_evenement: e.target.value })} /></div>
         <div style={{ flex: 1 }}>{champ('heure_livraison', 'Heure', { placeholder: 'ex. 14 h' })}</div>
       </div>
-      {champ('lieu', 'Lieu / adresse de livraison')}
+      {champ('lieu', 'Quartier de livraison')}
       {champ('montant_total', 'Prix total (FCFA)', { inputMode: 'numeric' })}
       <label className="f" htmlFor="ev-desc">Détail de la commande</label>
       <textarea className="inp" id="ev-desc" rows={3} style={{ height: 'auto', paddingTop: 10 }} value={ed.description || ''} onChange={e => setEd({ ...ed, description: e.target.value })} placeholder="Produits, quantités…" />
@@ -237,12 +238,12 @@ function FicheEvenement({ e, onClose, onEdit, onChange }) {
   }
   return (
     <Sheet onClose={onClose}>
-      <h2>{e.client_nom || e.nom}</h2>
+      <h2>{e.client_nom || e.nom}{e.client_nom ? <small className="muted" style={{ display: 'block', fontSize: 16 }}>{e.nom}</small> : null}</h2>
       <span className={'pill ' + STATUT_EV[e.statut][1]}>{STATUT_EV[e.statut][0]}</span>
       {e.client_tel && <div className="line"><span>Téléphone</span><b><a href={'tel:' + e.client_tel}>{e.client_tel}</a></b></div>}
-      <div className="line"><span>Commande</span><b>{e.nom}</b></div>
+      <div className="line"><span>Objet</span><b>{e.nom}</b></div>
       <div className="line"><span>Livraison</span><b>{e.date_evenement ? dateCourte(e.date_evenement) : 'Date à fixer'}{e.heure_livraison ? ' · ' + e.heure_livraison : ''}</b></div>
-      {e.lieu && <div className="line"><span>Lieu</span><b>{e.lieu}</b></div>}
+      {e.lieu && <div className="line"><span>Quartier</span><b>{e.lieu}</b></div>}
       {e.description && <p style={{ whiteSpace: 'pre-wrap', margin: '8px 0' }}>{e.description}</p>}
       {e.conditions && <p className="muted" style={{ whiteSpace: 'pre-wrap', margin: '8px 0' }}>Conditions : {e.conditions}</p>}
       <div className="card" style={{ marginTop: 10 }}>
@@ -256,7 +257,7 @@ function FicheEvenement({ e, onClose, onEdit, onChange }) {
       {paies.length > 0 && <><label className="f">Paiements reçus</label>
         {paies.map(p => <div key={p.id} className="row" style={{ marginTop: 6 }}>
           <div className="t"><b>{F(p.montant)}</b><small>{dateCourte(p.date_heure.slice(0, 10))} · {p.libelle}</small></div>
-          <button className="btn sm o" style={{ width: 'auto', marginTop: 0, padding: '0 14px' }} onClick={() => recu(p)}>🧾 Reçu</button></div>)}</>}
+          <button className="btn sm o" style={{ width: 'auto', marginTop: 0, padding: '0 14px' }} onClick={() => recu(p)}>Reçu</button></div>)}</>}
       <label className="f">Dépenses de l'événement</label>
       {!deps.length && <p className="muted" style={{ margin: 0 }}>Aucune dépense pour le moment.</p>}
       {deps.map(x => <button key={x.id} className="row" style={{ marginTop: 6 }} onClick={() => comptable && setModif(x)}>
@@ -265,7 +266,7 @@ function FicheEvenement({ e, onClose, onEdit, onChange }) {
       {ajout ? <div className="card" style={{ marginTop: 10 }}>
         <label className="f" htmlFor="pm">Montant reçu</label><input className="inp" id="pm" inputMode="numeric" value={mt} onChange={x => setMt(x.target.value)} placeholder={String(Math.max(0, e.reste_a_encaisser))} />
         <button className="btn g" disabled={busy || !toInt(mt)} onClick={encaisser}>Encaisser {F(toInt(mt))}</button>
-        <p className="muted" style={{ margin: '6px 0 0' }}>Ensuite, touchez « 🧾 Reçu » pour l'envoyer au client.</p>
+        <p className="muted" style={{ margin: '6px 0 0' }}>Ensuite, touchez « Reçu » pour l'envoyer au client.</p>
       </div> : e.reste_a_encaisser > 0 && <button className="btn g" onClick={() => setAjout(true)}>+ Avance / paiement du client</button>}
       {comptable && <button className="btn o" onClick={() => setDep(true)}>+ Dépense pour cet événement</button>}
       <button className="btn o" onClick={onEdit}>Modifier</button>
