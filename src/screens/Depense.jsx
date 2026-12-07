@@ -6,9 +6,11 @@ import { F, Sheet, Chips, MOYENS, toInt, toNum, today, dateCourte, compresser } 
 // Fiche « Nouvelle dépense » : libellé libre, montant, catégorie, payé avec l'avance ou la caisse, photo du reçu.
 // initial = dépense existante à modifier (on enregistre la version corrigée, l'ancienne est annulée)
 export default function DepenseSheet({ onClose, onDone, jour: jour0, evenementId, initial }) {
-  const jour = initial ? initial.date_jour : jour0
-  const passe = jour && jour < today()
   const { ref, admin, comptable, me, toast } = useApp()
+  const [jour, setJour] = useState((initial ? initial.date_jour : jour0) || today())
+  const passe = jour < today()
+  // payé avec la caisse d'un événement : pour l'événement (compte dans son coût) ou pour tout le service (ne compte pas)
+  const [pour, setPour] = useState(initial && initial.moyen === 'wave' && !initial.evenement_id ? 'service' : 'ev')
   const [avs, setAvs] = useState([])
   const [f, setF] = useState(initial ? {
     libelle: initial.libelle || '', montant: String(initial.montant), categorie_id: initial.categorie_id || '',
@@ -35,7 +37,8 @@ export default function DepenseSheet({ onClose, onDone, jour: jour0, evenementId
   }
   // Caisse événement : l'argent d'une précommande, gardé à part de la caisse de tous les jours
   const evs = (ref.evenements || []).filter(e => (e.statut !== 'termine' && e.statut !== 'annule') || e.id === f.evenement_id)
-  const options = [...avs.map(a => [a.id, 'Avance ' + (a.remise_a_nom || '') + ' (reste ' + F(a.reste) + ')']), ...(comptable ? [['especes', 'Caisse de tous les jours'], ...evs.map(e => ['ev:' + e.id, 'Caisse événement : ' + (e.client_nom || e.nom)])] : [])]
+  useEffect(() => { if (passe && avs.some(a => a.id === f.paye)) set('paye', comptable ? 'especes' : '') }, [passe])
+  const options = [...(passe ? [] : avs).map(a => [a.id, 'Avance ' + (a.remise_a_nom || '') + ' (reste ' + F(a.reste) + ')']), ...(comptable ? [['especes', 'Caisse de tous les jours'], ...evs.map(e => ['ev:' + e.id, 'Caisse événement : ' + (e.client_nom || e.nom)])] : [])]
   if (initial?.avance_id && !options.some(o => o[0] === initial.avance_id)) options.unshift([initial.avance_id, 'Avance (déjà choisie)'])
 
   const valider = async () => {
@@ -48,13 +51,20 @@ export default function DepenseSheet({ onClose, onDone, jour: jour0, evenementId
       const justificatif_path = photo ? await api.uploadPhoto(await compresser(photo), 'recus') : null
       const avance = avs.find(a => a.id === f.paye) || (initial?.avance_id === f.paye ? { id: f.paye, moyen: 'especes' } : null)
       const evPaye = String(f.paye).startsWith('ev:') ? f.paye.slice(3) : null
+      const pourService = evPaye && pour === 'service'
+      if (pourService) {
+        // l'argent passe de la caisse de l'événement à la caisse de tous les jours, puis la dépense est payée normalement
+        const m = toInt(f.montant), evx = evs.find(e => e.id === evPaye), lib = 'Pris de la caisse ' + (evx?.client_nom || evx?.nom || 'événement') + ' : ' + f.libelle.trim()
+        const quand = passe ? { date_heure: jour + 'T17:59:00Z' } : {}
+        await api.ajouterMouvements([{ ...quand, type: 'transfert', moyen: 'wave', montant: -m, libelle: lib, evenement_id: evPaye }, { ...quand, type: 'ajustement', moyen: 'especes', montant: m, libelle: lib }])
+      }
       await api.creerDepense({
         ...(passe ? { date_jour: jour } : {}),
         libelle: f.libelle.trim(), montant: toInt(f.montant), categorie_id: +f.categorie_id,
-        avance_id: avance ? avance.id : null, moyen: avance ? avance.moyen : evPaye ? 'wave' : 'especes',
+        avance_id: avance ? avance.id : null, moyen: avance ? avance.moyen : evPaye && !pourService ? 'wave' : 'especes',
         ingredient_id: f.article.startsWith('i') ? +f.article.slice(1) : null, emballage_id: f.article.startsWith('e') ? +f.article.slice(1) : null,
         quantite: f.article && toNum(f.quantite) > 0 ? toNum(f.quantite) : null,
-        fournisseur_id: f.fournisseur_id ? +f.fournisseur_id : null, ...(initial?.production_id ? { production_id: initial.production_id } : {}), evenement_id: evPaye || f.evenement_id || null, note: f.note || null, justificatif_path: justificatif_path || initial?.justificatif_path || null
+        fournisseur_id: f.fournisseur_id ? +f.fournisseur_id : null, ...(initial?.production_id ? { production_id: initial.production_id } : {}), evenement_id: pourService ? null : evPaye || f.evenement_id || null, note: f.note || null, justificatif_path: justificatif_path || initial?.justificatif_path || null
       })
       if (initial) await api.annulerDepense(initial.id, 'Modifiée', me.id)
       toast(initial ? 'Dépense modifiée' : 'Dépense enregistrée' + (avance ? ', déduite de l\'avance' : ''))
@@ -65,7 +75,10 @@ export default function DepenseSheet({ onClose, onDone, jour: jour0, evenementId
   return (
     <Sheet onClose={onClose}>
       <h2>{initial ? 'Modifier la dépense' : 'Nouvelle dépense'}</h2>
-      {passe && <p className="pill p-warn" style={{ display: 'inline-block' }}>Ajoutée à la caisse du {dateCourte(jour)}</p>}
+      <label className={'datev' + (passe ? ' passe' : '')} style={{ marginTop: 6 }}>
+        <span><small>Date de la dépense</small><b>{passe ? dateCourte(jour) : "Aujourd'hui"}</b></span><em>Changer</em>
+        <input type="date" value={jour} max={today()} onChange={e => e.target.value && setJour(e.target.value)} aria-label="Date de la dépense" />
+      </label>
       <p className="muted" style={{ margin: 0 }}>Pour les achats de la production, utilisez plutôt la fiche production : ils arrivent ici tout seuls.</p>
       <label className="f" htmlFor="dl">Libellé</label>
       <input className="inp" id="dl" value={f.libelle} onChange={e => set('libelle', e.target.value)} placeholder="Ce qu'on a payé (ex. Impression étiquettes)" />
@@ -76,6 +89,10 @@ export default function DepenseSheet({ onClose, onDone, jour: jour0, evenementId
       <label className="f">Payé avec</label>
       {options.length ? <Chips options={options} value={f.paye} onChange={v => set('paye', v)} />
         : <p className="muted">Pas d'avance aujourd'hui. Demandez à Hadizatou de vous remettre une avance : seule la comptable peut sortir l'argent de la caisse.</p>}
+      {String(f.paye).startsWith('ev:') && <>
+        <label className="f">Cette dépense est pour</label>
+        <Chips options={[['ev', "L'événement"], ['service', 'Tout le service']]} value={pour} onChange={setPour} />
+        <p className="muted" style={{ margin: '4px 0 0' }}>{pour === 'ev' ? "Elle compte dans les dépenses de l'événement." : "Elle ne compte pas dans le bénéfice de l'événement, mais l'argent sort bien de sa caisse."}</p></>}
       <details style={{ marginTop: 14 }}>
         <summary style={{ fontWeight: 700, cursor: 'pointer' }}>Article acheté (met le stock à jour)</summary>
         <select className="inp" style={{ marginTop: 8 }} value={f.article} onChange={e => choisirArticle(e.target.value)} aria-label="Article">
