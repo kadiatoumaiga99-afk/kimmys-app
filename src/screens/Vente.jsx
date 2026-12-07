@@ -170,7 +170,7 @@ function Fin({ fait, onNew }) {
   const wa = 'https://wa.me/?text=' + encodeURIComponent(fait.texte)
   return (
     <section>
-      <Top titre="Vente enregistrée" sous="L'argent est dans la caisse, les emballages sont sortis du stock" back={false} />
+      <Top titre="Vente enregistrée" sous="L'argent est dans la caisse, les emballages sont sortis du stock" />
       <div className="card"><div className="h"><b>Total encaissé</b><span className="pill p-ok">{F(fait.total)}</span></div>
         <div className="wa">{fait.texte}</div></div>
       <a className="btn g" href={wa} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>Envoyer sur WhatsApp</a>
