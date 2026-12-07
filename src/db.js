@@ -143,6 +143,7 @@ export async function majProduit(id, patch) { return ok(await sb.from('produits'
 export async function ajouterLivreur(l) { return ok(await sb.from('livreurs').insert(l)) }
 export async function majLivreur(id, patch) { return ok(await sb.from('livreurs').update(patch).eq('id', id)) }
 export async function evenements() { return ok(await sb.from('v_evenements').select('*').order('date_evenement')) }
+export async function paiementsEvenement(id) { return ok(await sb.from('caisse_mouvements').select('*').eq('evenement_id', id).gt('montant', 0).is('annule_le', null).order('date_heure')) }
 export async function sauverEvenement(e) {
   const { id, ...row } = e
   return id ? ok(await sb.from('evenements').update(row).eq('id', id)) : ok(await sb.from('evenements').insert(row))

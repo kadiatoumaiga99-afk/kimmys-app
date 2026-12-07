@@ -36,7 +36,7 @@ const db = {
   livreurs: [{ id: 1, nom: 'Livreur 1', telephone: '', actif: true }], fournisseurs: [],
   recettes: ['Nems panés', 'Nems simples', 'Tortilla', 'Petits fours', 'Croque monsieur', 'Frites'].map((nom, i) => ({ id: i + 1, nom, pieces_obtenues: i === 0 ? 240 : null })),
   recette_lignes: [{ id: 1, recette_id: 1, ingredient_id: 1, quantite: 3 }, { id: 2, recette_id: 1, ingredient_id: 3, quantite: 2 }, { id: 3, recette_id: 1, ingredient_id: 2, quantite: 1 }, { id: 4, recette_id: 1, ingredient_id: 11, quantite: 1 }, { id: 5, recette_id: 1, ingredient_id: 9, quantite: 2 }],
-  evenements: [{ id: 'ev1', nom: 'Mariage (exemple)', date_evenement: new Date(Date.now() + 6 * 864e5).toISOString().slice(0, 10), lieu: 'Bamako', montant_total: 300000, statut: 'a_venir', created_at: T() }],
+  evenements: [{ id: 'ev1', nom: 'Mariage (exemple)', date_evenement: new Date(Date.now() + 6 * 864e5).toISOString().slice(0, 10), lieu: 'Bamako', montant_total: 300000, statut: 'a_venir', client_nom: 'Awa Traoré', client_tel: '76 00 00 00', heure_livraison: '14 h', conditions: "50 % d'avance, solde à la livraison", created_at: T() }],
   clients: [], ventes: [], vente_lignes: [], vente_paiements: [], avances: [], depenses: [], productions: [], production_lignes: [], clotures: [],
   caisse: [['especes', 150000]].map(([moyen, montant]) => ({ id: id(), date_heure: T(), type: 'solde_initial', moyen, montant, libelle: 'Solde de départ (démo)', created_by: 'u-hadi' })),
   stock: emb.map(e => ({ id: id(), date_heure: T(), emballage_id: e.id, quantite: e.id === 1 ? 12 : 60, motif: 'inventaire' })).concat(ing.map(i => ({ id: id(), date_heure: T(), ingredient_id: i.id, quantite: i.id === 4 ? 0 : 3, motif: 'inventaire' })))
@@ -201,6 +201,7 @@ export async function evenements() {
     return { ...e, encaisse: enc, reste_a_encaisser: e.montant_total - enc, depenses: dep, marge_prevue: e.montant_total - dep }
   }))
 }
+export async function paiementsEvenement(eid) { return wait(db.caisse.filter(c => c.evenement_id === eid && c.montant > 0 && actif(c))) }
 export async function sauverEvenement(e) { admin() || deny(); if (e.id) Object.assign(db.evenements.find(x => x.id === e.id), e); else db.evenements.push({ ...e, id: id(), created_at: T() }) }
 
 export async function stockMouvements(debut, fin) { return wait(db.stock.filter(s => s.date_heure >= debut && s.date_heure < fin)) }

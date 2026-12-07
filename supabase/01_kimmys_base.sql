@@ -192,6 +192,7 @@ create table if not exists evenements (
   montant_total integer not null default 0,
   description text,
   statut text not null default 'a_venir' check (statut in ('a_venir','en_cours','termine','annule')),
+  client_nom text, client_tel text, heure_livraison text, conditions text,
   created_by uuid default auth.uid() references profiles(id),
   created_at timestamptz not null default now()
 );

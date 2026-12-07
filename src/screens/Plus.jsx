@@ -3,6 +3,7 @@ import api from '../api.js'
 import { useApp } from '../App.jsx'
 import { exporterMois, partagerFichier, LIVRETS } from '../export.js'
 import DepenseSheet from './Depense.jsx'
+import { recuImage } from '../recu.js'
 import { F, N, Ico, Top, Sheet, Chips, Photo, ROLES, moyenNom, toInt, toNum, today, heure, dateCourte, compresser } from '../util.jsx'
 
 export default function Plus() {
@@ -10,7 +11,7 @@ export default function Plus() {
   const pages = { anciens: Anciens, exports: Exports, ventes: Ventes, depenses: Depenses, evenements: Evenements, catalogue: Catalogue, livreurs: Livreurs, equipe: Equipe }
   if (pages[sous]) { const P = pages[sous]; return <P /> }
   const T = [['ventes', 'list', 'Ventes', 'Historique, annulation'], ['depenses', 'down', 'Dépenses', admin ? 'Toutes les dépenses' : 'Mes dépenses'],
-    ...(admin ? [['anciens', 'inv', 'Anciens livrets', 'Juin 2025 à novembre 2026'], ['exports', 'inv', 'Exports Excel', 'Livrets du mois'], ['evenements', 'cal', 'Événements', 'Acomptes, soldes, marge'], ['catalogue', 'tag', 'Catalogue', 'Produits, prix, photos'], ['livreurs', 'bike', 'Livreurs', 'Liste des livreurs'], ['equipe', 'users', 'Équipe', 'Rôles et accès']] : [])]
+    ...(admin ? [['anciens', 'inv', 'Anciens livrets', 'Juin 2025 à novembre 2026'], ['exports', 'inv', 'Exports Excel', 'Livrets du mois'], ['evenements', 'cal', 'Événements & précommandes', 'Avances, reste à payer, reçus'], ['catalogue', 'tag', 'Catalogue', 'Produits, prix, photos'], ['livreurs', 'bike', 'Livreurs', 'Liste des livreurs'], ['equipe', 'users', 'Équipe', 'Rôles et accès']] : [])]
   return (
     <section>
       <Top titre="Menu" sous={`${me.nom} · ${ROLES[me.role]}`} />
@@ -139,64 +140,122 @@ function Depenses() {
   )
 }
 
+const STATUT_EV = { a_venir: ['À venir', 'p-or'], en_cours: ['En cours', 'p-warn'], termine: ['Livré', 'p-ok'], annule: ['Annulé', 'p-mute'] }
+const VIDE_EV = { nom: '', client_nom: '', client_tel: '', date_evenement: '', heure_livraison: '', lieu: '', description: '', montant_total: '', conditions: '', statut: 'a_venir' }
+
 function Evenements() {
-  const { toast, reloadRef, comptable } = useApp()
-  const [ev, setEv] = useState(null); const [ed, setEd] = useState(null); const [n, setN] = useState(0)
-  const [paie, setPaie] = useState(null); const [dep, setDep] = useState(null); const [mt, setMt] = useState(''); const [busy, setBusy] = useState(false)
-  useEffect(() => { api.evenements().then(setEv).catch(e => toast(e.message, true)) }, [n])
-  const statut = { a_venir: ['À venir', 'p-or'], en_cours: ['En cours', 'p-warn'], termine: ['Terminé', 'p-ok'], annule: ['Annulé', 'p-mute'] }
+  const { toast } = useApp()
+  const [ev, setEv] = useState(null); const [ed, setEd] = useState(null); const [vue, setVue] = useState(null); const [n, setN] = useState(0)
+  const [tout, setTout] = useState(false)
+  useEffect(() => { api.evenements().then(x => { setEv(x); setVue(v => v && x.find(e => e.id === v.id)) }).catch(e => toast(e.message, true)) }, [n])
+  const liste = ev ? ev.filter(e => tout || (e.statut !== 'termine' && e.statut !== 'annule')).sort((a, b) => (a.date_evenement || '9').localeCompare(b.date_evenement || '9')) : []
   return (
     <section>
-      <Top titre="Événements" sous="Grosses commandes : acomptes, solde, marge" />
-      <button className="big-btn" onClick={() => setEd({ nom: '', date_evenement: '', lieu: '', montant_total: '', description: '', statut: 'a_venir' })}><span className="dot"><Ico n="plus" s={2.6} /></span><span><b>Nouvel événement</b><small>Mariage, baptême, grosse commande…</small></span></button>
-      <div className="list" style={{ marginTop: 14 }}>
-        {ev && !ev.length && <div className="empty">Aucun événement.</div>}
-        {ev && ev.map(e => {
-          const reliquat = e.encaisse - e.depenses
-          return (
-          <div key={e.id} className="card">
-            <div className="h"><h3>{e.nom}</h3><span className={'pill ' + statut[e.statut][1]}>{statut[e.statut][0]}</span></div>
-            <div className="muted">{e.date_evenement ? dateCourte(e.date_evenement) : 'Date à fixer'}{e.lieu ? ' · ' + e.lieu : ''}</div>
-            <div className="line"><span>Prix convenu</span><b>{F(e.montant_total)}</b></div>
-            <div className="line"><span>Déjà payé par le client</span><b className="up">{F(e.encaisse)}</b></div>
-            <div className="line"><span>Reste à payer par le client</span><b style={{ color: 'var(--or)' }}>{F(e.reste_a_encaisser)}</b></div>
-            <div className="line"><span>Dépenses de l'événement</span><b className="dn">{F(e.depenses)}</b></div>
-            <div className="line"><span>Reliquat (argent de l'événement en caisse)</span><b>{F(reliquat)}</b></div>
-            <div className="line" style={{ fontSize: 17 }}><span>Bénéfice (prix − dépenses)</span><b className={e.marge_prevue >= 0 ? 'up' : 'dn'}>{F(e.marge_prevue)}</b></div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button className="btn sm" style={{ flex: 1 }} onClick={() => setPaie(e)}>+ Paiement client</button>
-              {comptable && <button className="btn sm r" style={{ flex: 1 }} onClick={() => setDep(e)}>+ Dépense</button>}
-              <button className="btn sm o" style={{ flex: 1 }} onClick={() => setEd(e)}>Modifier</button>
-            </div>
-          </div>)})}
+      <Top titre="Événements & précommandes" sous="Commandes prévues, avances, reçus" />
+      <button className="big-btn" onClick={() => setEd({ ...VIDE_EV })}><span className="dot"><Ico n="plus" s={2.6} /></span><span><b>Nouvelle précommande</b><small>Mariage, baptême, commande pour la semaine prochaine…</small></span></button>
+      <div className="tabs" style={{ marginTop: 12 }}><button className={'tab' + (!tout ? ' on' : '')} onClick={() => setTout(false)}>À venir</button><button className={'tab' + (tout ? ' on' : '')} onClick={() => setTout(true)}>Toutes</button></div>
+      <div className="list">
+        {ev && !liste.length && <div className="empty">Aucune précommande.</div>}
+        {liste.map(e => (
+          <button key={e.id} className="row" onClick={() => setVue(e)}>
+            <div className="dot"><Ico n="cal" c="var(--or)" /></div>
+            <div className="t"><b>{e.client_nom || e.nom}</b>
+              <small>{e.date_evenement ? dateCourte(e.date_evenement) : 'Date à fixer'}{e.heure_livraison ? ' · ' + e.heure_livraison : ''} · {e.nom}</small>
+              <small>Payé {F(e.encaisse)} sur {F(e.montant_total)}</small></div>
+            {e.reste_a_encaisser > 0 ? <span className="amt" style={{ color: 'var(--or)' }}>Reste {F(e.reste_a_encaisser)}</span> : <span className="pill p-ok">Soldé</span>}
+          </button>))}
       </div>
-      <p className="muted">L'argent des événements entre dans la caisse unique. On peut s'en servir pour le quotidien : le reliquat montre ce qui revient à l'événement. Seules les dépenses notées « pour l'événement » comptent dans son bénéfice.</p>
-      {ed && <Sheet onClose={() => setEd(null)}>
-        <h2>{ed.id ? 'Modifier l\'événement' : 'Nouvel événement'}</h2>
-        {[['nom', 'Nom (ex. Mariage Diarra)'], ['lieu', 'Lieu'], ['description', 'Produits commandés']].map(([k, l]) => <React.Fragment key={k}><label className="f">{l}</label><input className="inp" value={ed[k] || ''} onChange={e => setEd({ ...ed, [k]: e.target.value })} /></React.Fragment>)}
-        <label className="f">Date</label><input className="inp" type="date" value={ed.date_evenement || ''} onChange={e => setEd({ ...ed, date_evenement: e.target.value })} />
-        <label className="f">Montant total convenu</label><input className="inp" inputMode="numeric" value={ed.montant_total} onChange={e => setEd({ ...ed, montant_total: e.target.value })} />
-        <label className="f">Statut</label><Chips options={Object.entries(statut).map(([k, [l]]) => [k, l])} value={ed.statut} onChange={v => setEd({ ...ed, statut: v })} />
-        <button className="btn" disabled={!ed.nom?.trim()} onClick={async () => {
-          try {
-            await api.sauverEvenement({ id: ed.id, nom: ed.nom.trim(), lieu: ed.lieu || null, description: ed.description || null, date_evenement: ed.date_evenement || null, montant_total: toInt(ed.montant_total), statut: ed.statut })
-            toast('Événement enregistré'); setEd(null); setN(x => x + 1); reloadRef()
-          } catch (e) { toast(e.message, true) }
-        }}>Enregistrer</button>
-        <button className="btn o" onClick={() => setEd(null)}>Annuler</button>
-      </Sheet>}
-      {paie && <Sheet onClose={() => { setPaie(null); setMt('') }}>
-        <h2>Paiement du client</h2>
-        <p className="muted" style={{ margin: 0 }}>{paie.nom} · reste à payer {F(paie.reste_a_encaisser)}. L'argent entre dans la caisse, étiqueté avec l'événement.</p>
-        <label className="f" htmlFor="pm">Montant reçu</label><input className="inp" id="pm" inputMode="numeric" value={mt} onChange={e => setMt(e.target.value)} placeholder={String(paie.reste_a_encaisser)} />
-        <button className="btn g" disabled={busy || !toInt(mt)} onClick={async () => {
-          setBusy(true)
-          try { await api.ajouterMouvements([{ type: 'acompte_evenement', moyen: 'especes', montant: toInt(mt), libelle: (toInt(mt) >= paie.reste_a_encaisser ? 'Solde ' : 'Acompte ') + paie.nom, evenement_id: paie.id }]); toast('Paiement enregistré'); setPaie(null); setMt(''); setN(x => x + 1) }
-          catch (e) { toast(e.message, true) } finally { setBusy(false) }
-        }}>Encaisser {F(toInt(mt))}</button>
-      </Sheet>}
-      {dep && <DepenseSheet evenementId={dep.id} onClose={() => setDep(null)} onDone={() => setN(x => x + 1)} />}
+      {vue && !ed && <FicheEvenement e={vue} onClose={() => setVue(null)} onEdit={() => setEd(vue)} onChange={() => setN(x => x + 1)} />}
+      {ed && <EvenementForm ed={ed} setEd={setEd} onDone={() => { setEd(null); setN(x => x + 1) }} />}
     </section>
+  )
+}
+
+function EvenementForm({ ed, setEd, onDone }) {
+  const { toast, reloadRef } = useApp(); const [busy, setBusy] = useState(false)
+  const champ = (k, l, props = {}) => <><label className="f" htmlFor={'ev-' + k}>{l}</label><input className="inp" id={'ev-' + k} value={ed[k] || ''} onChange={e => setEd({ ...ed, [k]: e.target.value })} {...props} /></>
+  return (
+    <Sheet onClose={() => setEd(null)}>
+      <h2>{ed.id ? 'Modifier la précommande' : 'Nouvelle précommande'}</h2>
+      {champ('client_nom', 'Nom du client')}
+      {champ('client_tel', 'Numéro du client', { inputMode: 'tel' })}
+      {champ('nom', 'Quoi ? (ex. Mariage, 200 petits fours)')}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ flex: 1 }}><label className="f" htmlFor="ev-d">Date de livraison</label><input className="inp" id="ev-d" type="date" value={ed.date_evenement || ''} onChange={e => setEd({ ...ed, date_evenement: e.target.value })} /></div>
+        <div style={{ flex: 1 }}>{champ('heure_livraison', 'Heure', { placeholder: 'ex. 14 h' })}</div>
+      </div>
+      {champ('lieu', 'Lieu / adresse de livraison')}
+      {champ('montant_total', 'Prix total (FCFA)', { inputMode: 'numeric' })}
+      <label className="f" htmlFor="ev-desc">Détail de la commande</label>
+      <textarea className="inp" id="ev-desc" rows={3} style={{ height: 'auto', paddingTop: 10 }} value={ed.description || ''} onChange={e => setEd({ ...ed, description: e.target.value })} placeholder="Produits, quantités…" />
+      <label className="f" htmlFor="ev-cond">Conditions, modalités, petits détails</label>
+      <textarea className="inp" id="ev-cond" rows={3} style={{ height: 'auto', paddingTop: 10 }} value={ed.conditions || ''} onChange={e => setEd({ ...ed, conditions: e.target.value })} placeholder="ex. 50 % d'avance, solde à la livraison…" />
+      {ed.id && <><label className="f">Statut</label><Chips options={Object.entries(STATUT_EV).map(([k, [l]]) => [k, l])} value={ed.statut} onChange={v => setEd({ ...ed, statut: v })} /></>}
+      <button className="btn" disabled={busy || !(ed.nom?.trim() || ed.client_nom?.trim())} onClick={async () => {
+        setBusy(true)
+        try {
+          await api.sauverEvenement({ id: ed.id, nom: (ed.nom || '').trim() || 'Précommande ' + ed.client_nom.trim(), client_nom: ed.client_nom?.trim() || null, client_tel: ed.client_tel?.trim() || null,
+            heure_livraison: ed.heure_livraison || null, conditions: ed.conditions || null, lieu: ed.lieu || null, description: ed.description || null,
+            date_evenement: ed.date_evenement || null, montant_total: toInt(ed.montant_total), statut: ed.statut })
+          toast('Précommande enregistrée'); reloadRef(); onDone()
+        } catch (e) { toast(/column/i.test(e.message) ? 'Lancez d\'abord le script 07 dans Supabase.' : e.message, true) } finally { setBusy(false) }
+      }}>Enregistrer</button>
+      <button className="btn o" onClick={() => setEd(null)}>Annuler</button>
+    </Sheet>
+  )
+}
+
+function FicheEvenement({ e, onClose, onEdit, onChange }) {
+  const { toast, comptable } = useApp()
+  const [paies, setPaies] = useState([]); const [k, setK] = useState(0)
+  const [mt, setMt] = useState(''); const [ajout, setAjout] = useState(false); const [dep, setDep] = useState(false); const [busy, setBusy] = useState(false)
+  useEffect(() => { api.paiementsEvenement(e.id).then(setPaies).catch(() => {}) }, [k, e.id])
+  const recu = async p => {
+    try {
+      const avant = paies.filter(x => x.date_heure < p.date_heure || (x.date_heure === p.date_heure && x.id < p.id)).reduce((s, x) => s + x.montant, 0)
+      await partagerFichier(await recuImage({ ev: e, paiement: p, payeAvant: avant }))
+    } catch (err) { toast(err.message, true) }
+  }
+  const encaisser = async () => {
+    setBusy(true)
+    try {
+      const m = toInt(mt)
+      await api.ajouterMouvements([{ type: 'acompte_evenement', moyen: 'especes', montant: m, libelle: (m >= e.reste_a_encaisser ? 'Solde ' : 'Avance ') + (e.client_nom || e.nom), evenement_id: e.id }])
+      toast('Paiement enregistré'); setMt(''); setAjout(false); setK(x => x + 1); onChange()
+    } catch (err) { toast(err.message, true) } finally { setBusy(false) }
+  }
+  const reliquat = e.encaisse - e.depenses
+  return (
+    <Sheet onClose={onClose}>
+      <h2>{e.client_nom || e.nom}</h2>
+      <span className={'pill ' + STATUT_EV[e.statut][1]}>{STATUT_EV[e.statut][0]}</span>
+      {e.client_tel && <div className="line"><span>Téléphone</span><b><a href={'tel:' + e.client_tel}>{e.client_tel}</a></b></div>}
+      <div className="line"><span>Commande</span><b>{e.nom}</b></div>
+      <div className="line"><span>Livraison</span><b>{e.date_evenement ? dateCourte(e.date_evenement) : 'Date à fixer'}{e.heure_livraison ? ' · ' + e.heure_livraison : ''}</b></div>
+      {e.lieu && <div className="line"><span>Lieu</span><b>{e.lieu}</b></div>}
+      {e.description && <p style={{ whiteSpace: 'pre-wrap', margin: '8px 0' }}>{e.description}</p>}
+      {e.conditions && <p className="muted" style={{ whiteSpace: 'pre-wrap', margin: '8px 0' }}>Conditions : {e.conditions}</p>}
+      <div className="card" style={{ marginTop: 10 }}>
+        <div className="line"><span>Prix total</span><b>{F(e.montant_total)}</b></div>
+        <div className="line"><span>Avances payées</span><b className="up">{F(e.encaisse)}</b></div>
+        <div className="line" style={{ fontSize: 18 }}><span>Reste à payer</span><b style={{ color: e.reste_a_encaisser > 0 ? 'var(--or)' : 'var(--ok)' }}>{e.reste_a_encaisser > 0 ? F(e.reste_a_encaisser) : 'Soldé ✓'}</b></div>
+        {e.depenses > 0 && <><div className="line"><span>Dépenses de l'événement</span><b className="dn">{F(e.depenses)}</b></div>
+          <div className="line"><span>Reliquat en caisse</span><b>{F(reliquat)}</b></div>
+          <div className="line"><span>Bénéfice (prix − dépenses)</span><b>{F(e.marge_prevue)}</b></div></>}
+      </div>
+      {paies.length > 0 && <><label className="f">Paiements reçus</label>
+        {paies.map(p => <div key={p.id} className="row" style={{ marginTop: 6 }}>
+          <div className="t"><b>{F(p.montant)}</b><small>{dateCourte(p.date_heure.slice(0, 10))} · {p.libelle}</small></div>
+          <button className="btn sm o" style={{ width: 'auto', marginTop: 0, padding: '0 14px' }} onClick={() => recu(p)}>🧾 Reçu</button></div>)}</>}
+      {ajout ? <div className="card" style={{ marginTop: 10 }}>
+        <label className="f" htmlFor="pm">Montant reçu</label><input className="inp" id="pm" inputMode="numeric" value={mt} onChange={x => setMt(x.target.value)} placeholder={String(Math.max(0, e.reste_a_encaisser))} />
+        <button className="btn g" disabled={busy || !toInt(mt)} onClick={encaisser}>Encaisser {F(toInt(mt))}</button>
+        <p className="muted" style={{ margin: '6px 0 0' }}>Ensuite, touchez « 🧾 Reçu » pour l'envoyer au client.</p>
+      </div> : e.reste_a_encaisser > 0 && <button className="btn g" onClick={() => setAjout(true)}>+ Avance / paiement du client</button>}
+      {comptable && <button className="btn o" onClick={() => setDep(true)}>+ Dépense pour cette commande</button>}
+      <button className="btn o" onClick={onEdit}>Modifier</button>
+      {dep && <DepenseSheet evenementId={e.id} onClose={() => setDep(false)} onDone={onChange} />}
+    </Sheet>
   )
 }
 

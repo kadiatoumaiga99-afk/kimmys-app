@@ -77,7 +77,7 @@ export default function Accueil() {
                   <div className="t"><b>Livraison à reverser</b><small>{r.nom}</small></div><span className="amt">{F(r.a_reverser)}</span></div>))}
               {evAVenir.slice(0, 3).map(e => (
                 <button key={e.id} className="row" onClick={() => (location.hash = 'plus-evenements')}><div className="dot"><Ico n="cal" c="var(--or)" /></div>
-                  <div className="t"><b>{e.nom}{e.date_evenement ? ' · ' + dateCourte(e.date_evenement) : ''}</b><small>Solde à encaisser</small></div><span className="amt">{F(e.reste_a_encaisser)}</span></button>))}
+                  <div className="t"><b>{e.client_nom || e.nom}{e.date_evenement ? ' · ' + dateCourte(e.date_evenement) : ''}</b><small>Précommande · reste à payer</small></div><span className="amt">{F(e.reste_a_encaisser)}</span></button>))}
             </div>
           </>}
 
