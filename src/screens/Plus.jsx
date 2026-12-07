@@ -213,7 +213,7 @@ function EvenementForm({ ed, setEd, onDone }) {
 
 function FicheEvenement({ e, onClose, onEdit, onChange }) {
   const { toast, comptable, ref } = useApp()
-  const [paies, setPaies] = useState([]); const [deps, setDeps] = useState([]); const [caisseEv, setCaisseEv] = useState(null); const [k, setK] = useState(0); const [modif, setModif] = useState(null)
+  const [paies, setPaies] = useState([]); const [deps, setDeps] = useState([]); const [caisseEv, setCaisseEv] = useState(null); const [k, setK] = useState(0); const [modif, setModif] = useState(null); const [prendre, setPrendre] = useState(false); const [pm2, setPm2] = useState(''); const [motif2, setMotif2] = useState('')
   const [mt, setMt] = useState(''); const [ajout, setAjout] = useState(false); const [dep, setDep] = useState(false); const [busy, setBusy] = useState(false)
   useEffect(() => {
     api.paiementsEvenement(e.id).then(setPaies).catch(() => {})
@@ -269,6 +269,21 @@ function FicheEvenement({ e, onClose, onEdit, onChange }) {
         <p className="muted" style={{ margin: '6px 0 0' }}>Ensuite, touchez « Reçu » pour l'envoyer au client.</p>
       </div> : e.reste_a_encaisser > 0 && <button className="btn g" onClick={() => setAjout(true)}>+ Avance / paiement du client</button>}
       {comptable && <button className="btn o" onClick={() => setDep(true)}>+ Dépense pour cet événement</button>}
+      {comptable && caisseEv > 0 && (prendre ? <div className="card" style={{ marginTop: 10 }}>
+        <b>Prendre de l'argent de cette caisse pour le service</b>
+        <p className="muted" style={{ margin: '4px 0 0' }}>L'argent passe dans la caisse de tous les jours. Il ne compte pas dans les dépenses de l'événement. Disponible : {F(caisseEv)}.</p>
+        <label className="f" htmlFor="pr-m">Montant</label><input className="inp" id="pr-m" inputMode="numeric" value={pm2} onChange={x => setPm2(x.target.value)} />
+        <label className="f" htmlFor="pr-o">Pour quoi ?</label><input className="inp" id="pr-o" value={motif2} onChange={x => setMotif2(x.target.value)} placeholder="ex. achat gaz, salaires" />
+        <button className="btn" disabled={busy || !toInt(pm2) || toInt(pm2) > caisseEv} onClick={async () => {
+          setBusy(true)
+          try {
+            const m = toInt(pm2), lib = 'Pris de la caisse ' + (e.client_nom || e.nom) + (motif2.trim() ? ' : ' + motif2.trim() : '')
+            await api.ajouterMouvements([{ type: 'transfert', moyen: 'wave', montant: -m, libelle: lib, evenement_id: e.id }, { type: 'ajustement', moyen: 'especes', montant: m, libelle: lib }])
+            toast('Argent passé dans la caisse de tous les jours'); setPrendre(false); setPm2(''); setMotif2(''); setK(x => x + 1); onChange()
+          } catch (err) { toast(err.message, true) } finally { setBusy(false) }
+        }}>Passer {F(toInt(pm2))} dans la caisse</button>
+        <button className="btn o" onClick={() => setPrendre(false)}>Annuler</button>
+      </div> : <button className="btn o" onClick={() => setPrendre(true)}>Prendre de cette caisse pour le service</button>)}
       <button className="btn o" onClick={onEdit}>Modifier</button>
       {dep && <DepenseSheet evenementId={e.id} onClose={() => setDep(false)} onDone={() => { setK(x => x + 1); onChange() }} />}
       {modif && <DepenseSheet initial={modif} onClose={() => setModif(null)} onDone={() => { setK(x => x + 1); onChange() }} />}
