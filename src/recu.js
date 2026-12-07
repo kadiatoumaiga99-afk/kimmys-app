@@ -27,11 +27,11 @@ export async function recuImage({ ev, paiement, payeAvant }) {
   if (ev.date_evenement) ligne('Livraison', dateFr(ev.date_evenement + 'T12:00:00Z') + (ev.heure_livraison ? ' · ' + ev.heure_livraison : ''))
   sep()
   ligne('Prix total', F(ev.montant_total))
-  ligne('Déjà payé avant', F(payeAvant))
   g.fillStyle = '#FDE7DB'; g.fillRect(40, y - 52, W - 80, 84)
   g.font = 'bold 44px sans-serif'; g.fillStyle = '#541008'; g.fillText('Montant reçu', 60, y + 4)
   g.fillStyle = '#EA6A2C'; g.textAlign = 'right'; g.fillText(F(paiement.montant), W - 60, y + 4); g.textAlign = 'left'; y += 100
   const reste = ev.montant_total - payeAvant - paiement.montant
+  ligne('Total payé à ce jour', F(payeAvant + paiement.montant))
   ligne('Reste à payer', reste > 0 ? F(reste) : 'Soldé ✓', true, reste > 0 ? '#c0392b' : '#1e9e5a')
   if (ev.conditions) {
     sep(); g.font = '28px sans-serif'; g.fillStyle = '#6b5a55'

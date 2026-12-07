@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import api from '../api.js'
 import { useApp } from '../App.jsx'
-import { F, Ico, Top, Sheet, Chips, MOYENS, moyenNom, TYPES, toInt, today, heure, uuid, compresser, dateLongue, dateCourte, SOUS } from '../util.jsx'
+import { F, Ico, Top, Sheet, Chips, MOYENS, moyenNom, TYPES, toInt, today, heure, uuid, compresser, dateLongue, dateCourte, SOUS, EVT } from '../util.jsx'
 
 const decaler = (j, n) => new Date(new Date(j + 'T00:00:00Z').getTime() + n * 864e5).toISOString().slice(0, 10)
 // heure utilisée quand on ajoute une ligne sur un jour passé
@@ -22,7 +22,7 @@ export default function Caisse() {
   useEffect(() => {
     if (!admin) return
     Promise.all([api.soldes(), api.mouvements(jour), api.avances(jour), api.clotureDuJour(jour), api.mouvements(today().slice(0, 8) + '01'), api.profils(), api.ventes(today().slice(0, 8) + '01'), api.depenses(today().slice(0, 8) + '01'), api.evenements().catch(() => [])])
-      .then(([sol, depuis, av, clo, mois, pr, vm, dm, evs]) => setD({ evs, ventesMois: vm.filter(x => !x.annule_le).reduce((s, x) => s + x.total, 0), depMois: dm.filter(x => !x.annule_le).reduce((s, x) => s + x.montant, 0), sol, depuis, mv: depuis.filter(m => m.date_heure.slice(0, 10) === jour), av, clo, epargneMois: mois.some(m => m.type === 'epargne' && !m.annule_le), pr }))
+      .then(([sol0, depuis0, av, clo, mois, pr, vm, dm, evs]) => { const sol = sol0.filter(s => s.moyen !== EVT), depuis = depuis0.filter(m => m.moyen !== EVT); setD({ evs, caisseEv: sol0.find(s => s.moyen === EVT)?.solde || 0, ventesMois: vm.filter(x => !x.annule_le).reduce((s, x) => s + x.total, 0), depMois: dm.filter(x => !x.annule_le && x.moyen !== EVT).reduce((s, x) => s + x.montant, 0), sol, depuis, mv: depuis.filter(m => m.date_heure.slice(0, 10) === jour), av, clo, epargneMois: mois.some(m => m.type === 'epargne' && !m.annule_le), pr }) })
       .catch(e => toast(e.message, true))
   }, [n, jour])
 
@@ -33,8 +33,7 @@ export default function Caisse() {
   const actifs = l => l.filter(m => !m.annule_le)
   const debutJour = d ? total - actifs(d.depuis).reduce((s, m) => s + m.montant, 0) : 0
   const misDeCote = d ? (d.sol.find(s => s.moyen === SOUS)?.solde || 0) : 0
-  const reliquatEv = d ? d.evs.filter(e => e.statut !== 'annule' && e.statut !== 'termine').reduce((s, e) => s + Math.max(0, e.encaisse - e.depenses), 0) : 0
-  const sousCaisse = misDeCote + reliquatEv
+  const sousCaisse = misDeCote
   const entJour = actifs(mv).filter(m => m.type !== 'transfert' && m.montant > 0).reduce((s, m) => s + m.montant, 0)
   const sorJour = -actifs(mv).filter(m => m.type !== 'transfert' && m.montant < 0).reduce((s, m) => s + m.montant, 0)
   const jourMois = new Date().getUTCDate()
@@ -45,7 +44,9 @@ export default function Caisse() {
       <div className="two">
         <div>
           <div className="total"><small>Argent en caisse</small><div className="big">{d ? F(total) : '…'}</div>
-            {d && <div className="moy" style={{ gridTemplateColumns: "1fr 1fr" }}><div><small>Sous-caisse (mis de côté + événements)</small><b>{F(sousCaisse)}</b></div><div><small>Disponible</small><b>{F(total - sousCaisse)}</b></div></div>}</div>
+            {d && <div className="moy" style={{ gridTemplateColumns: "1fr 1fr" }}><div><small>Sous-caisse (mis de côté)</small><b>{F(sousCaisse)}</b></div><div><small>Disponible</small><b>{F(total - sousCaisse)}</b></div></div>}</div>
+          {d && <button className="row" style={{ marginTop: 10 }} onClick={() => (location.hash = 'plus-evenements')}><div className="dot"><Ico n="cal" c="var(--or)" /></div>
+            <div className="t"><b>Caisse événements (à part)</b><small>Argent des précommandes, pas mélangé</small></div><span className="amt">{F(d.caisseEv)}</span></button>}
           <div className="daynav">
             <button aria-label="Jour précédent" onClick={() => { setD(null); setJour(decaler(jour, -1)) }}><Ico n="back" s={2.6} /></button>
             <label><b>{auj ? "Aujourd'hui" : dateLongue(new Date(jour + 'T12:00:00Z'))}</b><small>{auj ? dateLongue() : 'Touchez pour choisir une date'}</small>
@@ -96,7 +97,7 @@ export default function Caisse() {
       {sheet?.k === 'entree' && <EntreeSheet jour={jour} onClose={() => setSheet(null)} onDone={refresh} />}
       {sheet?.k === 'retour' && <RetourSheet a={sheet.a} onClose={() => setSheet(null)} onDone={refresh} />}
       {sheet?.k === 'cloture' && d && <ClotureSheet d={d} solde={solde} onClose={() => setSheet(null)} onDone={refresh} />}
-      {sheet?.k === 'sous' && d && <SousCaisseSheet misDeCote={misDeCote} reliquatEv={reliquatEv} onClose={() => setSheet(null)} onDone={refresh} />}
+      {sheet?.k === 'sous' && d && <SousCaisseSheet misDeCote={misDeCote} onClose={() => setSheet(null)} onDone={refresh} />}
       {sheet?.k === 'suppr' && <Sheet onClose={() => setSheet(null)}><h2>Supprimer cette vente ?</h2><p className="muted" style={{ margin: 0 }}>{sheet.m.libelle || 'Vente'} · {F(sheet.m.montant)}. L'argent sort de la caisse et les emballages reviennent dans le stock.</p>
         <SupprimerVente id={sheet.m.vente_id} onDone={() => { setSheet(null); refresh() }} onCancel={() => setSheet(null)} /></Sheet>}
       {sheet?.k === 'detail' && <DetailSheet m={sheet.m} tous={d?.mv || []} onClose={() => setSheet(null)} onDone={refresh} />}
@@ -142,7 +143,7 @@ function AvanceSheet({ profils, onClose, onDone }) {
   )
 }
 
-function SousCaisseSheet({ misDeCote, reliquatEv, onClose, onDone }) {
+function SousCaisseSheet({ misDeCote, onClose, onDone }) {
   const [sens, setSens] = useState('mettre'); const [montant, setMontant] = useState(''); const [motif, setMotif] = useState('Salaires')
   const [busy, run] = useSave(onClose, onDone)
   const m = toInt(montant)
@@ -154,11 +155,11 @@ function SousCaisseSheet({ misDeCote, reliquatEv, onClose, onDone }) {
   return (
     <Sheet onClose={onClose}>
       <h2>Sous-caisse</h2>
-      <p className="muted" style={{ margin: 0 }}>L'argent mis de côté reste dans la caisse totale. Mis de côté : {F(misDeCote)} · argent des événements : {F(reliquatEv)}.</p>
+      <p className="muted" style={{ margin: 0 }}>L'argent mis de côté reste dans la caisse totale. Mis de côté : {F(misDeCote)}.</p>
       <Chips options={[['mettre', 'Mettre de côté'], ['reprendre', 'Reprendre']]} value={sens} onChange={setSens} />
       <label className="f" htmlFor="scm">Montant</label><input className="inp" id="scm" inputMode="numeric" value={montant} onChange={e => setMontant(e.target.value)} />
       <label className="f">Pour quoi ?</label>
-      <Chips options={[['Salaires', 'Salaires'], ['Grosses dépenses', 'Grosses dépenses'], ['Événement', 'Événement'], ['', 'Autre']]} value={motif} onChange={setMotif} />
+      <Chips options={[['Salaires', 'Salaires'], ['Grosses dépenses', 'Grosses dépenses'], ['', 'Autre']]} value={motif} onChange={setMotif} />
       <input className="inp" style={{ marginTop: 8 }} value={motif} onChange={e => setMotif(e.target.value)} placeholder="Précisez" aria-label="Motif" />
       {sens === 'reprendre' && m > misDeCote && <p style={{ color: 'var(--bad)', fontWeight: 700 }}>Il n'y a que {F(misDeCote)} mis de côté.</p>}
       <button className="btn" disabled={busy || !m || (sens === 'reprendre' && m > misDeCote)} onClick={() => run(go, sens === 'mettre' ? 'Argent mis de côté' : 'Argent repris')}>{sens === 'mettre' ? 'Mettre de côté' : 'Reprendre'} {F(m)}</button>
@@ -254,11 +255,14 @@ function ClotureSheet({ d, solde, onClose, onDone }) {
 }
 
 function DetailSheet({ m, tous, onClose, onDone }) {
-  const { me, ref } = useApp()
+  const { me, ref, comptable, toast } = useApp()
+  const [modif, setModif] = useState(null)
+  const ouvrirModif = async () => { try { const l = await api.depenses(m.date_heure.slice(0, 10)); const x = l.find(y => y.id === m.depense_id); x ? setModif(x) : toast('Dépense introuvable', true) } catch (e) { toast(e.message, true) } }
   const [motif, setMotif] = useState(''); const [url, setUrl] = useState(null)
   const [busy, run] = useSave(onClose, onDone)
   useEffect(() => { if (m.justificatif_path) api.urls([m.justificatif_path]).then(u => setUrl(u[m.justificatif_path])).catch(() => {}) }, [])
   const auto = m.vente_id || m.depense_id || m.avance_id && m.type === 'avance'
+  if (modif) return <DepenseSheet initial={modif} onClose={onClose} onDone={onDone} />
   return (
     <Sheet onClose={onClose}>
       <h2>{m.libelle || TYPES[m.type]}</h2>
@@ -268,6 +272,7 @@ function DetailSheet({ m, tous, onClose, onDone }) {
       {m.categorie_id && <div className="line"><span>Catégorie</span><b>{ref.categoriesDepense.find(c => c.id === m.categorie_id)?.nom}</b></div>}
       {url && <img src={url} alt="Justificatif" style={{ width: '100%', borderRadius: 14, marginTop: 10 }} />}
       {m.annule_le ? <p className="pill p-bad" style={{ marginTop: 12 }}>Annulé : {m.motif_annulation}</p>
+        : m.depense_id && comptable ? <button className="btn" onClick={ouvrirModif}>Modifier cette dépense</button>
         : m.vente_id ? <SupprimerVente id={m.vente_id} onDone={() => { onDone(); onClose() }} onCancel={onClose} />
         : auto ? <p className="muted">Pour annuler, passez par la vente ou la dépense d'origine (Menu &gt; Ventes / Dépenses).</p>
           : <><p className="muted">Pour modifier une ligne : annulez-la, puis ajoutez la bonne.</p><label className="f" htmlFor="am">Annuler ce mouvement (motif)</label><input className="inp" id="am" value={motif} onChange={e => setMotif(e.target.value)} />

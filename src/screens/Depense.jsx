@@ -4,11 +4,18 @@ import { useApp } from '../App.jsx'
 import { F, Sheet, Chips, MOYENS, toInt, toNum, today, dateCourte, compresser } from '../util.jsx'
 
 // Fiche « Nouvelle dépense » : libellé libre, montant, catégorie, payé avec l'avance ou la caisse, photo du reçu.
-export default function DepenseSheet({ onClose, onDone, jour, evenementId }) {
+// initial = dépense existante à modifier (on enregistre la version corrigée, l'ancienne est annulée)
+export default function DepenseSheet({ onClose, onDone, jour: jour0, evenementId, initial }) {
+  const jour = initial ? initial.date_jour : jour0
   const passe = jour && jour < today()
   const { ref, admin, comptable, me, toast } = useApp()
   const [avs, setAvs] = useState([])
-  const [f, setF] = useState({ libelle: '', montant: '', categorie_id: '', paye: '', article: '', quantite: '', fournisseur_id: '', evenement_id: evenementId || '', note: '' })
+  const [f, setF] = useState(initial ? {
+    libelle: initial.libelle || '', montant: String(initial.montant), categorie_id: initial.categorie_id || '',
+    paye: initial.avance_id || (initial.moyen === 'wave' && initial.evenement_id ? 'ev:' + initial.evenement_id : 'especes'),
+    article: initial.ingredient_id ? 'i' + initial.ingredient_id : initial.emballage_id ? 'e' + initial.emballage_id : '', quantite: initial.quantite ? String(initial.quantite) : '',
+    fournisseur_id: initial.fournisseur_id || '', evenement_id: initial.evenement_id || '', note: initial.note || ''
+  } : { libelle: '', montant: '', categorie_id: '', paye: evenementId ? 'ev:' + evenementId : '', article: '', quantite: '', fournisseur_id: '', evenement_id: evenementId || '', note: '' })
   const [photo, setPhoto] = useState(null)
   const [busy, setBusy] = useState(false)
   const set = (k, v) => setF(x => ({ ...x, [k]: v }))
@@ -16,8 +23,8 @@ export default function DepenseSheet({ onClose, onDone, jour, evenementId }) {
   useEffect(() => {
     (passe ? Promise.resolve([]) : api.avances(today())).then(a => {
       const mes = a.filter(x => !x.cloturee && (x.remise_a === me.id || comptable || admin))
-      setAvs(mes); setF(x => ({ ...x, paye: mes.find(m => m.remise_a === me.id)?.id || mes[0]?.id || (comptable ? 'especes' : '') }))
-    }).catch(() => setF(x => ({ ...x, paye: comptable ? 'especes' : '' })))
+      setAvs(mes); setF(x => (x.paye ? x : { ...x, paye: mes.find(m => m.remise_a === me.id)?.id || mes[0]?.id || (comptable ? 'especes' : '') }))
+    }).catch(() => setF(x => (x.paye ? x : { ...x, paye: comptable ? 'especes' : '' })))
   }, [])
 
   const articles = [...ref.ingredients.filter(i => i.actif).map(i => ['i' + i.id, i.nom + ' (' + i.unite + ')']), ...ref.emballages.filter(e => e.actif).map(e => ['e' + e.id, e.nom])]
@@ -26,7 +33,10 @@ export default function DepenseSheet({ onClose, onDone, jour, evenementId }) {
     if (v.startsWith('i')) { const i = ref.ingredients.find(x => x.id === +v.slice(1)); if (i?.categorie_depense_id) set('categorie_id', i.categorie_depense_id); if (!f.libelle) set('libelle', i.nom) }
     if (v.startsWith('e')) { const c = ref.categoriesDepense.find(c => c.nom === 'Emballages'); if (c) set('categorie_id', c.id); if (!f.libelle) set('libelle', ref.emballages.find(x => x.id === +v.slice(1))?.nom || '') }
   }
-  const options = [...avs.map(a => [a.id, 'Avance ' + (a.remise_a_nom || '') + ' (reste ' + F(a.reste) + ')']), ...(comptable ? MOYENS : [])]
+  // Caisse événement : l'argent d'une précommande, gardé à part de la caisse de tous les jours
+  const evs = (ref.evenements || []).filter(e => (e.statut !== 'termine' && e.statut !== 'annule') || e.id === f.evenement_id)
+  const options = [...avs.map(a => [a.id, 'Avance ' + (a.remise_a_nom || '') + ' (reste ' + F(a.reste) + ')']), ...(comptable ? [['especes', 'Caisse de tous les jours'], ...evs.map(e => ['ev:' + e.id, 'Caisse événement : ' + (e.client_nom || e.nom)])] : [])]
+  if (initial?.avance_id && !options.some(o => o[0] === initial.avance_id)) options.unshift([initial.avance_id, 'Avance (déjà choisie)'])
 
   const valider = async () => {
     if (!f.libelle.trim()) return toast('Écrivez le libellé de la dépense.', true)
@@ -36,23 +46,25 @@ export default function DepenseSheet({ onClose, onDone, jour, evenementId }) {
     setBusy(true)
     try {
       const justificatif_path = photo ? await api.uploadPhoto(await compresser(photo), 'recus') : null
-      const avance = avs.find(a => a.id === f.paye)
+      const avance = avs.find(a => a.id === f.paye) || (initial?.avance_id === f.paye ? { id: f.paye, moyen: 'especes' } : null)
+      const evPaye = String(f.paye).startsWith('ev:') ? f.paye.slice(3) : null
       await api.creerDepense({
         ...(passe ? { date_jour: jour } : {}),
         libelle: f.libelle.trim(), montant: toInt(f.montant), categorie_id: +f.categorie_id,
-        avance_id: avance ? avance.id : null, moyen: avance ? avance.moyen : f.paye,
+        avance_id: avance ? avance.id : null, moyen: avance ? avance.moyen : evPaye ? 'wave' : 'especes',
         ingredient_id: f.article.startsWith('i') ? +f.article.slice(1) : null, emballage_id: f.article.startsWith('e') ? +f.article.slice(1) : null,
         quantite: f.article && toNum(f.quantite) > 0 ? toNum(f.quantite) : null,
-        fournisseur_id: f.fournisseur_id ? +f.fournisseur_id : null, evenement_id: f.evenement_id || null, note: f.note || null, justificatif_path
+        fournisseur_id: f.fournisseur_id ? +f.fournisseur_id : null, ...(initial?.production_id ? { production_id: initial.production_id } : {}), evenement_id: evPaye || f.evenement_id || null, note: f.note || null, justificatif_path: justificatif_path || initial?.justificatif_path || null
       })
-      toast('Dépense enregistrée' + (avance ? ', déduite de l\'avance' : ''))
+      if (initial) await api.annulerDepense(initial.id, 'Modifiée', me.id)
+      toast(initial ? 'Dépense modifiée' : 'Dépense enregistrée' + (avance ? ', déduite de l\'avance' : ''))
       onDone && onDone(); onClose()
     } catch (e) { toast(e.message, true) } finally { setBusy(false) }
   }
 
   return (
     <Sheet onClose={onClose}>
-      <h2>Nouvelle dépense</h2>
+      <h2>{initial ? 'Modifier la dépense' : 'Nouvelle dépense'}</h2>
       {passe && <p className="pill p-warn" style={{ display: 'inline-block' }}>Ajoutée à la caisse du {dateCourte(jour)}</p>}
       <p className="muted" style={{ margin: 0 }}>Pour les achats de la production, utilisez plutôt la fiche production : ils arrivent ici tout seuls.</p>
       <label className="f" htmlFor="dl">Libellé</label>
@@ -77,7 +89,7 @@ export default function DepenseSheet({ onClose, onDone, jour, evenementId }) {
       </details>
       <label className="f" htmlFor="ph">Photo du reçu</label>
       <input className="inp" id="ph" type="file" accept="image/*" capture="environment" style={{ paddingTop: 11 }} onChange={e => setPhoto(e.target.files[0] || null)} />
-      <button className="btn" disabled={busy || !options.length} onClick={valider}>{busy ? 'Enregistrement…' : 'Enregistrer la dépense'}</button>
+      <button className="btn" disabled={busy || !options.length} onClick={valider}>{busy ? 'Enregistrement…' : initial ? 'Enregistrer la correction' : 'Enregistrer la dépense'}</button>
       <button className="btn o" onClick={onClose}>Annuler</button>
     </Sheet>
   )

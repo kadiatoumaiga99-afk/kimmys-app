@@ -77,7 +77,7 @@ export async function ventes(depuis, jusqua) {
 }
 export async function creerVente({ vente, lignes, paiements }) {
   me || deny()
-  db.ventes.push({ total: 0, remise: 0, ...vente, created_by: me.id, created_at: T() })
+  db.ventes.push({ total: 0, remise: 0, created_at: T(), ...vente, created_by: me.id })
   for (const l of lignes) {
     const prix = l.prix_unitaire ?? db.produits.find(p => p.id === l.produit_id).prix
     db.vente_lignes.push({ id: ++seq, ...l, prix_unitaire: prix, vente_id: vente.id })
@@ -87,7 +87,7 @@ export async function creerVente({ vente, lignes, paiements }) {
   v.total = db.vente_lignes.filter(l => l.vente_id === v.id).reduce((s, l) => s + l.quantite * l.prix_unitaire, 0) - (v.remise || 0)
   for (const p of paiements) {
     db.vente_paiements.push({ id: ++seq, ...p, vente_id: vente.id })
-    db.caisse.push({ id: id(), date_heure: T(), type: v.evenement_id ? 'acompte_evenement' : 'vente', moyen: p.moyen, montant: p.montant, libelle: 'Vente ' + (v.client_nom || ''), vente_id: v.id, evenement_id: v.evenement_id, created_by: me.id })
+    db.caisse.push({ id: id(), date_heure: v.created_at, type: v.evenement_id ? 'acompte_evenement' : 'vente', moyen: v.evenement_id ? 'wave' : p.moyen, montant: p.montant, libelle: 'Vente ' + (v.client_nom || ''), vente_id: v.id, evenement_id: v.evenement_id, created_by: me.id })
   }
 }
 export async function trouverClient(tel) { return wait(db.clients.find(c => c.telephone === (tel || '').replace(/\D/g, '')) || null) }
@@ -132,7 +132,7 @@ export async function depenses(depuis) { return wait(db.depenses.filter(d => d.d
 function insererDepense(d) {
   const x = { id: id(), date_jour: D(), moyen: 'especes', created_at: T(), created_by: me.id, ...d }
   db.depenses.push(x)
-  if (!x.avance_id) db.caisse.push({ id: id(), date_heure: x.date_jour < D() ? x.date_jour + 'T18:00:00.000Z' : T(), type: 'depense', moyen: x.moyen, montant: -x.montant, libelle: x.libelle, categorie_id: x.categorie_id, depense_id: x.id, created_by: me.id })
+  if (!x.avance_id) db.caisse.push({ id: id(), date_heure: x.date_jour < D() ? x.date_jour + 'T18:00:00.000Z' : T(), type: 'depense', moyen: x.moyen, montant: -x.montant, libelle: x.libelle, categorie_id: x.categorie_id, evenement_id: x.evenement_id, depense_id: x.id, created_by: me.id })
   if (x.quantite > 0 && (x.ingredient_id || x.emballage_id)) db.stock.push({ id: id(), date_heure: T(), ingredient_id: x.ingredient_id, emballage_id: x.emballage_id, quantite: x.quantite, motif: 'achat', depense_id: x.id })
   return x
 }
@@ -201,7 +201,9 @@ export async function evenements() {
     return { ...e, encaisse: enc, reste_a_encaisser: e.montant_total - enc, depenses: dep, marge_prevue: e.montant_total - dep }
   }))
 }
+export async function depensesEvenement(eid) { return wait(db.depenses.filter(d => d.evenement_id === eid && actif(d))) }
 export async function paiementsEvenement(eid) { return wait(db.caisse.filter(c => c.evenement_id === eid && c.montant > 0 && actif(c))) }
+export async function caisseEvenement(eid) { return wait(db.caisse.filter(c => c.evenement_id === eid && c.moyen === 'wave' && actif(c)).reduce((s, c) => s + c.montant, 0)) }
 export async function sauverEvenement(e) { admin() || deny(); if (e.id) Object.assign(db.evenements.find(x => x.id === e.id), e); else db.evenements.push({ ...e, id: id(), created_at: T() }) }
 
 export async function stockMouvements(debut, fin) { return wait(db.stock.filter(s => s.date_heure >= debut && s.date_heure < fin)) }

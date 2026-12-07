@@ -23,14 +23,15 @@ export default function Accueil() {
   const j = today()
   const vJour = d ? d.vMois.filter(v => v.created_at.slice(0, 10) === j) : []
   const sum = (a, k = 'total') => a.reduce((s, x) => s + (x[k] || 0), 0)
-  const depJour = d ? sum(d.deps.filter(x => x.date_jour === j), 'montant') : 0
+  const depJour = d ? sum(d.deps.filter(x => x.date_jour === j && x.moyen !== 'wave'), 'montant') : 0  // hors caisse événements
   const ventesMois = d ? sum(d.vMois) : 0, depMois = d ? sum(d.deps, 'montant') : 0
   // comparaison à la même période du mois dernier (du 1er au même jour), seulement s'il y a déjà des ventes ce mois-ci
   const jourN = new Date().getDate()
   const prec = d ? sum(d.vPrec.filter(v => new Date(v.created_at).getDate() <= jourN)) : 0
   const evol = prec && ventesMois ? Math.round((ventesMois / prec - 1) * 100) : null
   const alertes = d ? d.st.filter(s => s.alerte) : []
-  const totalCaisse = d ? sum(d.sol, 'solde') : 0
+  const totalCaisse = d ? sum(d.sol.filter(x => x.moyen !== 'wave'), 'solde') : 0  // la caisse événements est à part
+  const caisseEv = d ? (d.sol.find(x => x.moyen === 'wave')?.solde || 0) : 0
   const top = (() => {
     if (!d) return null
     const q = {}; d.vMois.forEach(v => v.vente_lignes.forEach(l => (q[l.produit_id] = (q[l.produit_id] || 0) + l.quantite)))
@@ -38,7 +39,7 @@ export default function Accueil() {
     return best && { p: ref.produits.find(p => p.id === +best[0]), n: best[1] }
   })()
   // Sous-caisse événements : l'argent encaissé pour les événements pas encore terminés, moins leurs dépenses
-  const sousCaisse = d ? (d.sol.find(s => s.moyen === 'banque')?.solde || 0) + d.evs.filter(e => e.statut !== 'annule' && e.statut !== 'termine').reduce((s, e) => s + Math.max(0, e.encaisse - e.depenses), 0) : 0
+  const sousCaisse = d ? (d.sol.find(s => s.moyen === 'banque')?.solde || 0) : 0
   const evAVenir = d ? d.evs.filter(e => e.reste_a_encaisser > 0 && e.statut !== 'annule' && e.statut !== 'termine') : []
 
   return (
@@ -60,7 +61,7 @@ export default function Accueil() {
             <div className="kpi"><small>{admin ? 'Dépenses du jour' : 'Mes dépenses du jour'}</small><b>{F(depJour)}</b></div>
             {admin && <button className="kpi" style={{ textAlign: 'left' }} onClick={() => (location.hash = 'caisse')}><small>Caisse totale</small><b>{F(totalCaisse)}</b></button>}
             <div className="kpi"><small>Ventes du jour</small><b>{F(sum(vJour))}</b></div>
-            {admin && <button className="kpi" style={{ textAlign: 'left' }} onClick={() => (location.hash = 'caisse')}><small>Sous-caisse</small><b>{F(sousCaisse)}</b><small className="muted">mis de côté + événements</small></button>}
+            {admin && <button className="kpi" style={{ textAlign: 'left' }} onClick={() => (location.hash = 'caisse')}><small>Sous-caisse</small><b>{F(sousCaisse)}</b><small className="muted">Caisse événements à part : {F(caisseEv)}</small></button>}
           </div>
         </div>
         <div>

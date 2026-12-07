@@ -31,8 +31,8 @@ export async function exporterMois(mois, choix, ref) {
     // Même présentation que les livrets de KIM : DATE | LIBELLE | ENTREE | SORTIE | SOLDE, une seule caisse
     const depuis = await api.mouvements(debut)                       // du début du mois à aujourd'hui
     const soldes = await api.soldes()
-    const actifs = depuis.filter(m => !m.annule_le)
-    const total = soldes.reduce((s, x) => s + (+x.solde || 0), 0)
+    const actifs = depuis.filter(m => !m.annule_le && m.moyen !== 'wave')  // caisse événements à part
+    const total = soldes.filter(x => x.moyen !== 'wave').reduce((s, x) => s + (+x.solde || 0), 0)
     // le solde de départ saisi dans l'appli compte comme « Report »
     const report = total - actifs.filter(x => x.type !== 'solde_initial').reduce((s, x) => s + x.montant, 0)
     const duMois = actifs.filter(m => m.date_heure < fin + 'T00:00:00Z' && m.type !== 'transfert' && m.type !== 'solde_initial')

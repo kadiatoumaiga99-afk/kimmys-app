@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import api from '../api.js'
 import { useApp } from '../App.jsx'
-import { F, Ico, Top, Sheet, Chips, Photo, toInt, uuid, initiales, compresser, today, heure } from '../util.jsx'
+import { F, Ico, Top, Sheet, Chips, Photo, toInt, uuid, initiales, compresser, today, heure, dateLongue, dateCourte } from '../util.jsx'
 
 export default function Vente() {
   const { ref, admin, me, toast, reloadRef } = useApp()
@@ -13,6 +13,8 @@ export default function Vente() {
   const [panier, setPanier] = useState({})
   const [ouvert, setOuvert] = useState(false)
   const [fait, setFait] = useState(null)
+  const [jour, setJour] = useState(today())  // vente notée après coup : choisir le jour
+  const passe = jour < today()
 
   const produits = ref.produits.filter(p => p.actif)
   const liste = produits.filter(p => (!cat || p.categorie_id === cat) && p.nom.toLowerCase().includes(q.toLowerCase()))
@@ -26,7 +28,11 @@ export default function Vente() {
   return (
     <section>
       <Top titre="Ventes" sous="Commande reçue au téléphone ou au comptoir" />
-      {admin && <VentesDuJour />}
+      <label className={'datev' + (passe ? ' passe' : '')}>
+        <Ico n="cal" /><span><small>Date de la vente</small><b>{passe ? dateLongue(new Date(jour + 'T12:00:00Z')) : "Aujourd'hui"}</b></span><em>Changer</em>
+        <input type="date" value={jour} max={today()} onChange={e => e.target.value && setJour(e.target.value)} aria-label="Date de la vente" />
+      </label>
+      {admin && !passe && <VentesDuJour />}
       <label className="search"><Ico n="search" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher un produit…" aria-label="Chercher un produit" /></label>
       <div className="cats">
         <button className={'cat' + (!cat ? ' on' : '')} onClick={() => setCat(0)}><div className="c">★</div>Tout</button>
@@ -55,13 +61,13 @@ export default function Vente() {
       {n > 0 && !ouvert && (
         <div className="cart"><div className="t"><small>{n} article{n > 1 ? 's' : ''}</small><b>{F(total)}</b></div>
           <button className="cta" onClick={() => setOuvert(true)}>Continuer →</button></div>)}
-      {ouvert && <Finaliser panier={panier} add={add} produits={produits} onClose={() => setOuvert(false)}
+      {ouvert && <Finaliser jour={jour} panier={panier} add={add} produits={produits} onClose={() => setOuvert(false)}
         onDone={f => { setOuvert(false); setFait(f) }} />}
     </section>
   )
 }
 
-function Finaliser({ panier, add, produits, onClose, onDone }) {
+function Finaliser({ jour, panier, add, produits, onClose, onDone }) {
   const { ref, admin, me, toast } = useApp()
   const [client, setClient] = useState({ nom: '', telephone: '', quartier: '' })
   const [mode, setMode] = useState('retrait')
@@ -92,7 +98,7 @@ function Finaliser({ panier, add, produits, onClose, onDone }) {
       const id = uuid()
       const paiements = aPayer > 0 ? [{ moyen: 'especes', montant: aPayer }] : []  // une seule caisse
       await api.creerVente({
-        vente: { id, client_id, client_nom: client.nom.trim() || null, mode, livreur_id: mode === 'livraison' && livreur ? +livreur : null, quartier: client.quartier || null,
+        vente: { id, ...(jour < today() ? { created_at: jour + 'T12:00:00Z' } : {}), client_id, client_nom: client.nom.trim() || null, mode, livreur_id: mode === 'livraison' && livreur ? +livreur : null, quartier: client.quartier || null,
           frais_livraison: mode === 'livraison' ? toInt(frais) : 0, evenement_id: ev || null, remise: toInt(remise), motif_remise: motifRemise || null, note: heureVoulue ? 'Pour ' + heureVoulue : null },
         lignes: lignes.map(l => ({ produit_id: l.p.id, quantite: l.q, prix_unitaire: l.p.prix })),
         paiements
@@ -109,6 +115,7 @@ function Finaliser({ panier, add, produits, onClose, onDone }) {
   return (
     <Sheet onClose={onClose}>
       <h2>Finaliser la vente</h2>
+      {jour < today() && <p className="pill p-warn" style={{ display: 'inline-block' }}>Vente du {dateCourte(jour)}</p>}
       {lignes.map(({ p, q }) => (
         <div key={p.id} className="line"><span>{p.nom}<br /><small className="muted">{F(p.prix)}</small></span>
           <span className="qty"><button onClick={() => add(p.id, -1)} aria-label="Retirer">−</button><b>{q}</b><button onClick={() => add(p.id)} aria-label="Ajouter">+</button></span></div>))}

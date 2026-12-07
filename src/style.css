@@ -140,3 +140,9 @@ textarea.inp{height:auto;min-height:70px;padding:10px 14px}
 .ib.menu{width:auto;padding:0 14px;gap:6px;display:flex;font-weight:800;color:var(--choc)}
 .trash{flex:none;width:42px;height:42px;border-radius:12px;background:var(--bad-soft);display:grid;place-items:center}
 .trash svg{width:20px;height:20px;stroke:var(--bad);fill:none;stroke-width:2.2}
+.datev{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:16px;box-shadow:var(--sh);padding:10px 14px;margin-bottom:10px;position:relative;cursor:pointer}
+.datev svg{width:22px;height:22px;stroke:var(--or);fill:none;stroke-width:2.2;flex:none}
+.datev span{flex:1}.datev small{display:block;color:var(--mute);font-size:12px}.datev b{color:var(--choc)}
+.datev em{font-style:normal;font-weight:800;color:var(--or);font-size:14px}
+.datev.passe{background:var(--warn-soft)}
+.datev input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
