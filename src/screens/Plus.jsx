@@ -3,7 +3,7 @@ import api from '../api.js'
 import { useApp } from '../App.jsx'
 import { exporterMois, partagerFichier, LIVRETS } from '../export.js'
 import DepenseSheet from './Depense.jsx'
-import FicheProduction, { totalPieces } from './FicheProduction.jsx'
+import FicheProduction, { platsFiche } from './FicheProduction.jsx'
 import { recuImage } from '../recu.js'
 import { F, N, Ico, Top, Sheet, Chips, Photo, ROLES, moyenNom, toInt, toNum, today, heure, dateCourte, compresser } from '../util.jsx'
 
@@ -293,7 +293,7 @@ function FicheEvenement({ e, autres, onClose, onEdit, onChange }) {
       {(e.fiche?.commande || []).length > 0 && <div className="card" style={{ marginTop: 8 }}>{e.fiche.commande.map((a, i) => <div key={i} className="line"><span>{String(a.qte).replace('.', ',')} × {a.nom}</span><b>{a.prix ? F(a.qte * a.prix) : ''}</b></div>)}</div>}
       {e.description && <p style={{ whiteSpace: 'pre-wrap', margin: '8px 0' }}>{e.description}</p>}
       <button className="big-btn" style={{ marginTop: 8 }} onClick={() => setFp(true)}><span className="dot"><Ico n="cal" s={2.4} /></span><span><b>Fiche de production</b>
-        <small>{e.fiche && ((e.fiche.prod || []).length || (e.fiche.achats || []).length) ? N(totalPieces(e.fiche)) + ' pièces · ' + (e.fiche.achats || []).length + ' achats · ' + (e.fiche.obtenu || []).length + ' résultats' : 'Ce qu\'on prépare, ce qu\'on achète, ce qu\'on obtient'}</small></span></button>
+        <small>{platsFiche(e.fiche).length ? platsFiche(e.fiche).map(p => (p.nb ? p.nb + ' ' : '') + p.quoi).join(' · ').slice(0, 90) : 'Pour chaque produit : pièces, ingrédients achetés, obtenu'}</small></span></button>
       {e.conditions && <p className="muted" style={{ whiteSpace: 'pre-wrap', margin: '8px 0' }}>Conditions : {e.conditions}</p>}
       <div className="card" style={{ marginTop: 10 }}>
         <div className="line"><span>Prix total</span><b>{F(e.montant_total)}</b></div>
