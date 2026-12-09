@@ -52,6 +52,7 @@ export default function FicheProduction({ e, autres, caisseEv, onClose, onDone }
         }
       }
       const fiche = {
+        ...(e.fiche || {}),  // garde le détail de la commande (articles du reçu)
         prod: f.prod.filter(p => p.quoi.trim() || toNum(p.nb)), achats: achats.filter(a => a.quoi.trim()),
         obtenu: f.obtenu.filter(o => o.quoi.trim()), notes: f.notes
       }

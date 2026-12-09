@@ -178,6 +178,45 @@ function Evenements() {
   )
 }
 
+// Détail de la commande : produit × quantité, imprimé ligne par ligne sur le reçu
+function Articles({ ed, setEd }) {
+  const { ref } = useApp()
+  const arts = ed.articles || (ed.fiche?.commande || []).map(a => ({ nom: a.nom, qte: String(a.qte), prix: String(a.prix || '') }))
+  const total = arts.reduce((s, a) => s + (toNum(a.qte) || 0) * (toInt(a.prix) || 0), 0)
+  const maj = n => {
+    const t = n.reduce((s, a) => s + (toNum(a.qte) || 0) * (toInt(a.prix) || 0), 0)
+    const ancien = arts.reduce((s, a) => s + (toNum(a.qte) || 0) * (toInt(a.prix) || 0), 0)
+    // le prix total suit le détail, sauf s'il a été changé à la main (remise…)
+    setEd({ ...ed, articles: n, ...(!toInt(ed.montant_total) || toInt(ed.montant_total) === ancien ? { montant_total: t ? String(t) : ed.montant_total } : {}) })
+  }
+  const set = (i, k, v) => maj(arts.map((a, j) => (j === i ? { ...a, [k]: v } : a)))
+  return <>
+    <label className="f">Détail de la commande (imprimé sur le reçu)</label>
+    {arts.map((a, i) => <div key={i} className="card" style={{ marginTop: 6 }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <input className="inp" style={{ width: 80 }} inputMode="decimal" value={a.qte} onChange={x => set(i, 'qte', x.target.value)} placeholder="Qté" aria-label="Quantité" />
+        <span>×</span>
+        <input className="inp" value={a.nom} onChange={x => set(i, 'nom', x.target.value)} placeholder="Produit" aria-label="Produit" />
+      </div>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 }}>
+        <input className="inp" inputMode="numeric" value={a.prix} onChange={x => set(i, 'prix', x.target.value)} placeholder="Prix pour 1" aria-label="Prix pour 1" />
+        <b style={{ whiteSpace: 'nowrap' }}>{F((toNum(a.qte) || 0) * (toInt(a.prix) || 0))}</b>
+        <button className="lnk" style={{ color: 'var(--bad)' }} onClick={() => maj(arts.filter((_, j) => j !== i))} aria-label="Enlever">✕</button>
+      </div>
+    </div>)}
+    <select className="inp" style={{ marginTop: 6 }} value="" aria-label="Ajouter un produit" onChange={x => {
+      const v = x.target.value; if (!v) return
+      const p = ref.produits.find(p => String(p.id) === v)
+      maj([...arts, p ? { nom: p.nom, qte: '1', prix: String(p.prix || '') } : { nom: '', qte: '1', prix: '' }])
+    }}>
+      <option value="">+ Ajouter un produit…</option>
+      {ref.produits.filter(p => p.actif).map(p => <option key={p.id} value={p.id}>{p.nom} · {F(p.prix)}</option>)}
+      <option value="autre">Autre (écrire moi-même)</option>
+    </select>
+    {total > 0 && <div className="line" style={{ fontSize: 17 }}><span>Total du détail</span><b>{F(total)}</b></div>}
+  </>
+}
+
 function EvenementForm({ ed, setEd, onDone }) {
   const { toast, reloadRef } = useApp(); const [busy, setBusy] = useState(false)
   const champ = (k, l, props = {}) => <><label className="f" htmlFor={'ev-' + k}>{l}</label><input className="inp" id={'ev-' + k} value={ed[k] || ''} onChange={e => setEd({ ...ed, [k]: e.target.value })} {...props} /></>
@@ -193,9 +232,12 @@ function EvenementForm({ ed, setEd, onDone }) {
         <div style={{ flex: 1 }}>{champ('heure_livraison', 'Heure', { placeholder: 'ex. 14 h' })}</div>
       </div>
       {champ('lieu', 'Quartier de livraison')}
-      {champ('montant_total', 'Prix total (FCFA)', { inputMode: 'numeric' })}
-      <label className="f" htmlFor="ev-desc">Détail de la commande</label>
+      <Articles ed={ed} setEd={setEd} />
+      <label className="f" htmlFor="ev-desc">Autres détails (facultatif)</label>
       <textarea className="inp" id="ev-desc" rows={3} style={{ height: 'auto', paddingTop: 10 }} value={ed.description || ''} onChange={e => setEd({ ...ed, description: e.target.value })} placeholder="Produits, quantités…" />
+      {champ('montant_total', 'Prix total (FCFA)', { inputMode: 'numeric' })}
+      {(() => { const t = (ed.articles || []).reduce((s, a) => s + (toNum(a.qte) || 0) * (toInt(a.prix) || 0), 0); return t > 0 && t !== toInt(ed.montant_total)
+        ? <p className="muted" style={{ margin: '4px 0 0' }}>Le détail fait {F(t)}. <button className="lnk" style={{ fontWeight: 800, color: 'var(--or)' }} onClick={() => setEd({ ...ed, montant_total: String(t) })}>Mettre {F(t)}</button></p> : null })()}
       <label className="f" htmlFor="ev-cond">Conditions, modalités, petits détails</label>
       <textarea className="inp" id="ev-cond" rows={3} style={{ height: 'auto', paddingTop: 10 }} value={ed.conditions || ''} onChange={e => setEd({ ...ed, conditions: e.target.value })} placeholder="ex. 50 % d'avance, solde à la livraison…" />
       {ed.id && <><label className="f">Statut</label><Chips options={Object.entries(STATUT_EV).map(([k, [l]]) => [k, l])} value={ed.statut} onChange={v => setEd({ ...ed, statut: v })} /></>}
@@ -204,9 +246,10 @@ function EvenementForm({ ed, setEd, onDone }) {
         try {
           await api.sauverEvenement({ id: ed.id, nom: (ed.nom || '').trim() || 'Précommande ' + ed.client_nom.trim(), client_nom: ed.client_nom?.trim() || null, client_tel: ed.client_tel?.trim() || null,
             heure_livraison: ed.heure_livraison || null, conditions: ed.conditions || null, lieu: ed.lieu || null, description: ed.description || null,
-            date_evenement: ed.date_evenement || null, montant_total: toInt(ed.montant_total), statut: ed.statut })
+            date_evenement: ed.date_evenement || null, montant_total: toInt(ed.montant_total), statut: ed.statut,
+            ...(ed.articles ? { fiche: { ...(ed.fiche || {}), commande: ed.articles.filter(a => a.nom.trim() && toNum(a.qte) > 0).map(a => ({ nom: a.nom.trim(), qte: toNum(a.qte), prix: toInt(a.prix) })) } } : {}) })
           toast('Précommande enregistrée'); reloadRef(); onDone()
-        } catch (e) { toast(/column/i.test(e.message) ? 'Lancez d\'abord le script 07 dans Supabase.' : e.message, true) } finally { setBusy(false) }
+        } catch (e) { toast(/column|fiche/i.test(e.message) ? 'Lancez d\'abord les scripts 07 à 10 dans Supabase.' : e.message, true) } finally { setBusy(false) }
       }}>Enregistrer</button>
       <button className="btn o" onClick={() => setEd(null)}>Annuler</button>
     </Sheet>
@@ -247,6 +290,7 @@ function FicheEvenement({ e, autres, onClose, onEdit, onChange }) {
       <div className="line"><span>Objet</span><b>{e.nom}</b></div>
       <div className="line"><span>Livraison</span><b>{e.date_evenement ? dateCourte(e.date_evenement) : 'Date à fixer'}{e.heure_livraison ? ' · ' + e.heure_livraison : ''}</b></div>
       {e.lieu && <div className="line"><span>Quartier</span><b>{e.lieu}</b></div>}
+      {(e.fiche?.commande || []).length > 0 && <div className="card" style={{ marginTop: 8 }}>{e.fiche.commande.map((a, i) => <div key={i} className="line"><span>{String(a.qte).replace('.', ',')} × {a.nom}</span><b>{a.prix ? F(a.qte * a.prix) : ''}</b></div>)}</div>}
       {e.description && <p style={{ whiteSpace: 'pre-wrap', margin: '8px 0' }}>{e.description}</p>}
       <button className="big-btn" style={{ marginTop: 8 }} onClick={() => setFp(true)}><span className="dot"><Ico n="cal" s={2.4} /></span><span><b>Fiche de production</b>
         <small>{e.fiche && ((e.fiche.prod || []).length || (e.fiche.achats || []).length) ? N(totalPieces(e.fiche)) + ' pièces · ' + (e.fiche.achats || []).length + ' achats · ' + (e.fiche.obtenu || []).length + ' résultats' : 'Ce qu\'on prépare, ce qu\'on achète, ce qu\'on obtient'}</small></span></button>
