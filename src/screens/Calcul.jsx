@@ -11,11 +11,11 @@ import { partagerTexte } from '../export.js'
 // Compositions : KIM, 12 déc. Rendements réels : KIM, 12 déc. (farine, poulet, steaks) ; le reste vient du 9 déc.
 export const DEFAUT = {
   elements: [
-    { nom: 'Mini pizzas', ingr: [] },
+    { nom: 'Mini pizzas', ingr: [{ nom: 'Fromage râpé', qte: '', unite: 'g', pour: '' }] },
     { nom: 'Tacos poulet pané', ingr: [{ nom: 'Blanc de poulet', qte: 2.5, unite: 'kg', pour: 240 }, { nom: 'Feuilles de tortillas', qte: 1, unite: 'paquet', pour: 72 }] },
     { nom: 'Mini burgers', ingr: [{ nom: 'Farine', qte: 3, unite: 'kg', pour: 160 }, { nom: 'Viande hachée', qte: 3.5, unite: 'kg', pour: 300 }, { nom: 'Fromage en tranches', qte: 1, unite: 'paquet', pour: 40 }] },
     { nom: 'Nems panés', ingr: [{ nom: 'Viande hachée', qte: 6, unite: 'kg', pour: 900 }, { nom: 'Feuilles de riz', qte: 1, unite: 'paquet', pour: 44 }] },
-    { nom: 'Tortillas viande', ingr: [{ nom: 'Feuilles de tortillas', qte: 1, unite: 'paquet', pour: 36 }] },
+    { nom: 'Tortillas viande', ingr: [{ nom: 'Feuilles de tortillas', qte: 1, unite: 'paquet', pour: 36 }, { nom: 'Fromage râpé', qte: '', unite: 'g', pour: '' }] },
     { nom: 'Sauces', ingr: [] },
     { nom: 'Portions de frites', ingr: [] },
     { nom: 'Portions de salade', ingr: [] }
@@ -37,11 +37,11 @@ export function calculer(cfg, nbs, marge) {
   cfg.produits.forEach((p, i) => { const n = toNum(nbs[i]) || 0; if (n) p.contenu.forEach(([el, q]) => (pieces[el] = (pieces[el] || 0) + n * toNum(q))) })
   const plus = v => (marge.type === 'pct' ? Math.ceil(v * marge.v / 100) : marge.type === 'nb' ? marge.v : 0)
   const lignes = Object.entries(pieces).map(([el, v]) => ({ el, v, m: plus(v) }))
-  const achats = {}
+  const achats = {}, aRemplir = []
   for (const l of lignes) {
     const e = cfg.elements.find(x => x.nom === l.el)
     for (const g of e?.ingr || []) {
-      if (!(toNum(g.pour) > 0)) continue
+      if (!(toNum(g.pour) > 0) || !(toNum(g.qte) > 0)) { if (g.nom.trim() && !aRemplir.includes(g.nom.trim())) aRemplir.push(g.nom.trim()); continue }
       const k = g.nom.trim().toLowerCase() + '|' + g.unite
       const a = achats[k] || (achats[k] = { nom: g.nom.trim(), unite: g.unite, v: 0, vm: 0 })
       a.v += l.v / toNum(g.pour) * toNum(g.qte); a.vm += (l.v + l.m) / toNum(g.pour) * toNum(g.qte)
@@ -49,7 +49,7 @@ export function calculer(cfg, nbs, marge) {
   }
   const liste = Object.values(achats).map(a => { const q = quantite(a.v, a.unite), qm = quantite(a.vm, a.unite); return { ...a, q, m: Math.round((qm - q) * 100) / 100 } })
   const sansRendement = lignes.filter(l => !(cfg.elements.find(x => x.nom === l.el)?.ingr || []).length).map(l => l.el)
-  return { lignes, liste, sansRendement }
+  return { lignes, liste, sansRendement, aRemplir }
 }
 
 export default function Calcul() {
@@ -89,6 +89,7 @@ export default function Calcul() {
         <div className="card">
           {r.liste.map(a => <div key={a.nom + a.unite} className="line" style={{ fontSize: 17 }}><span>{a.nom}</span><b>{fr(a.q)} {pluriel(a.unite, a.q)} <small className="muted">{mtxt(a.m, a.unite)}</small></b></div>)}
           {!r.liste.length && <p className="muted" style={{ margin: 0 }}>Pas encore de quantités d'achat pour ces éléments.</p>}
+          {r.aRemplir.length > 0 && <p className="muted" style={{ margin: '8px 0 0' }}>Quantité à remplir plus tard pour : {r.aRemplir.join(', ')} (dans « Compositions et quantités »).</p>}
           {r.sansRendement.length > 0 && <p className="muted" style={{ margin: '8px 0 0' }}>Quantités d'achat pas encore connues pour : {r.sansRendement.join(', ')}. Ajoutez-les dans « Compositions et quantités ».</p>}
         </div>
         <button className="btn g" onClick={() => partagerTexte(texte()).catch(e => toast(e.message, true))}>Envoyer sur WhatsApp</button>
