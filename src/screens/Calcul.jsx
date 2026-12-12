@@ -13,7 +13,7 @@ export const DEFAUT = {
   elements: [
     { nom: 'Mini pizzas', ingr: [] },
     { nom: 'Tacos poulet pané', ingr: [{ nom: 'Blanc de poulet', qte: 2.5, unite: 'kg', pour: 240 }, { nom: 'Feuilles de tortillas', qte: 1, unite: 'paquet', pour: 72 }] },
-    { nom: 'Mini burgers', ingr: [{ nom: 'Farine', qte: 3, unite: 'kg', pour: 158 }, { nom: 'Viande hachée', qte: 3.5, unite: 'kg', pour: 300 }, { nom: 'Fromage en tranches', qte: 1, unite: 'paquet', pour: 40 }] },
+    { nom: 'Mini burgers', ingr: [{ nom: 'Farine', qte: 3, unite: 'kg', pour: 160 }, { nom: 'Viande hachée', qte: 3.5, unite: 'kg', pour: 300 }, { nom: 'Fromage en tranches', qte: 1, unite: 'paquet', pour: 40 }] },
     { nom: 'Nems panés', ingr: [{ nom: 'Viande hachée', qte: 2.33, unite: 'kg', pour: 420 }] },
     { nom: 'Tortillas viande', ingr: [{ nom: 'Feuilles de tortillas', qte: 1, unite: 'paquet', pour: 72 }] },
     { nom: 'Sauces', ingr: [] },
