@@ -23,6 +23,9 @@ export default function Production() {
   return (
     <section>
       <Top titre="Production" sous="Ce qu'on fabrique et ce qu'on achète pour" />
+      <button className="big-btn" style={{ background: 'var(--choc)', marginBottom: 8 }} onClick={() => (location.hash = 'calcul')}>
+        <span className="dot"><Ico n="prod" s={2.4} /></span><span><b>Calcul de production</b><small>Combien faire, combien acheter</small></span>
+      </button>
       <button className="big-btn" onClick={() => setSheet('fiche')}>
         <span className="dot"><Ico n="plus" s={2.6} /></span>
         <span><b>Nouvelle fiche production</b><small>Les achats notés partent tout seuls dans les dépenses</small></span>

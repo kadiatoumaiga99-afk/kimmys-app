@@ -159,3 +159,7 @@ export async function historique(mois) { return ok(await sb.from('historique_cai
 export async function stockMouvements(debut, fin) {
   return ok(await sb.from('stock_mouvements').select('*').gte('date_heure', debut + 'T00:00:00Z').lt('date_heure', fin + 'T00:00:00Z').order('date_heure'))
 }
+
+// --- Réglages partagés (compositions, rendements) --------------------------
+export async function reglage(cle) { return (ok(await sb.from('reglages').select('valeur').eq('cle', cle).maybeSingle()) || {}).valeur ?? null }
+export async function sauverReglage(cle, valeur) { return ok(await sb.from('reglages').upsert({ cle, valeur, maj_le: new Date().toISOString() })) }

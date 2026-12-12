@@ -147,3 +147,10 @@ export async function partagerFichier({ blob, nom }) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000)
 }
+
+// Partage d'un texte (WhatsApp…) ; sinon copie dans le presse-papiers
+export async function partagerTexte(texte) {
+  if (navigator.share) { try { await navigator.share({ text: texte }); return } catch (e) { if (e.name === 'AbortError') return } }
+  await navigator.clipboard.writeText(texte)
+  alert('Texte copié : collez-le dans WhatsApp.')
+}

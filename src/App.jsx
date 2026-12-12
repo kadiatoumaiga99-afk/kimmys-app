@@ -8,12 +8,13 @@ import Caisse from './screens/Caisse.jsx'
 import Production from './screens/Production.jsx'
 import Stock from './screens/Stock.jsx'
 import Plus from './screens/Plus.jsx'
+import Calcul from './screens/Calcul.jsx'
 import DepenseSheet from './screens/Depense.jsx'
 
 const Ctx = createContext(null)
 export const useApp = () => useContext(Ctx)
 
-const ECRANS = { accueil: Accueil, vente: Vente, caisse: Caisse, production: Production, stock: Stock, plus: Plus }
+const ECRANS = { accueil: Accueil, vente: Vente, caisse: Caisse, production: Production, stock: Stock, plus: Plus, calcul: Calcul }
 const route = () => {
   const [page, ...rest] = location.hash.slice(1).split('-')
   return { page: ECRANS[page] ? page : 'accueil', sous: rest.join('-') }

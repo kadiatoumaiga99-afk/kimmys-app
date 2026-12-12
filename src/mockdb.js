@@ -207,3 +207,7 @@ export async function caisseEvenement(eid) { return wait(db.caisse.filter(c => c
 export async function sauverEvenement(e) { admin() || deny(); if (e.id) Object.assign(db.evenements.find(x => x.id === e.id), e); else db.evenements.push({ ...e, id: id(), created_at: T() }) }
 
 export async function stockMouvements(debut, fin) { return wait(db.stock.filter(s => s.date_heure >= debut && s.date_heure < fin)) }
+
+const reglages = {}
+export async function reglage(cle) { return wait(reglages[cle] ?? null) }
+export async function sauverReglage(cle, valeur) { admin() || deny(); reglages[cle] = structuredClone(valeur) }

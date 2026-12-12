@@ -98,6 +98,7 @@ export default function Accueil() {
                   <div className="t"><b>{e.client_nom || e.nom}{e.date_evenement ? ' · ' + dateCourte(e.date_evenement) : ''}</b><small>{e.reste_a_encaisser > 0 ? 'Reste à payer ' + F(e.reste_a_encaisser) : 'Tout est payé'}</small></div><span className="amt">{F(e.montant_total)}</span></button>))}
               {!evAVenir.length && <div className="empty">Aucun événement prévu.</div>}
               <button className="btn o" style={{ marginTop: 4 }} onClick={() => (location.hash = 'plus-evenements')}>+ Nouvelle précommande / événement</button>
+              <button className="btn o" style={{ marginTop: 4 }} onClick={() => (location.hash = 'calcul')}>Calcul de production</button>
             </div>
           </>}
           {d && (d.av.length > 0 || d.rev.length > 0) && <>

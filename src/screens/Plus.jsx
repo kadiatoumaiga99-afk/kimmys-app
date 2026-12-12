@@ -16,6 +16,7 @@ export default function Plus() {
   return (
     <section>
       <Top titre="Menu" sous={`${me.nom} · ${ROLES[me.role]}`} />
+      <button className="big-btn" style={{ marginBottom: 12 }} onClick={() => (location.hash = 'calcul')}><span className="dot"><Ico n="prod" s={2.4} /></span><span><b>Calcul de production</b><small>« 250 box à 3 500 » → combien de pièces, quoi acheter</small></span></button>
       <div className="tiles">
         {T.map(([k, ic, t, s]) => <button key={k} className="tile" onClick={() => (location.hash = 'plus-' + k)}><span className="dot" style={{ width: 40, height: 40 }}><Ico n={ic} c="var(--or)" /></span><b>{t}</b><small>{s}</small></button>)}
         <button className="tile" onClick={() => (location.hash = 'stock')}><span className="dot" style={{ width: 40, height: 40 }}><Ico n="stock" c="var(--or)" /></span><b>Stock</b><small>Emballages, ingrédients</small></button>
