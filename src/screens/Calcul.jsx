@@ -8,12 +8,12 @@ import { partagerTexte } from '../export.js'
 // combien de pièces de chaque élément (marge entre parenthèses), puis quoi acheter (kg, paquets).
 // Compositions et rendements sont partagés par toute l'équipe (table reglages, script 11).
 
-// Ce que KIM a donné le 12 déc. (compositions) et le 9 déc. (rendements, prestation de 210 pièces)
+// Compositions : KIM, 12 déc. Rendements réels : KIM, 12 déc. (farine, poulet, steaks) ; le reste vient du 9 déc.
 export const DEFAUT = {
   elements: [
     { nom: 'Mini pizzas', ingr: [] },
-    { nom: 'Tacos poulet pané', ingr: [{ nom: 'Blanc de poulet', qte: 2.3, unite: 'kg', pour: 210 }, { nom: 'Feuilles de tortillas', qte: 1, unite: 'paquet', pour: 72 }] },
-    { nom: 'Mini burgers', ingr: [{ nom: 'Farine', qte: 6, unite: 'kg', pour: 210 }, { nom: 'Viande hachée', qte: 3.36, unite: 'kg', pour: 210 }, { nom: 'Fromage en tranches', qte: 1, unite: 'paquet', pour: 40 }] },
+    { nom: 'Tacos poulet pané', ingr: [{ nom: 'Blanc de poulet', qte: 2.5, unite: 'kg', pour: 240 }, { nom: 'Feuilles de tortillas', qte: 1, unite: 'paquet', pour: 72 }] },
+    { nom: 'Mini burgers', ingr: [{ nom: 'Farine', qte: 3, unite: 'kg', pour: 158 }, { nom: 'Viande hachée', qte: 3.5, unite: 'kg', pour: 300 }, { nom: 'Fromage en tranches', qte: 1, unite: 'paquet', pour: 40 }] },
     { nom: 'Nems panés', ingr: [{ nom: 'Viande hachée', qte: 2.33, unite: 'kg', pour: 420 }] },
     { nom: 'Tortillas viande', ingr: [{ nom: 'Feuilles de tortillas', qte: 1, unite: 'paquet', pour: 72 }] },
     { nom: 'Sauces', ingr: [] },
