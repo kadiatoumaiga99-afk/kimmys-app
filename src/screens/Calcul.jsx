@@ -13,7 +13,7 @@ export const DEFAUT = {
   elements: [
     { nom: 'Mini pizzas', ingr: [{ nom: 'Fromage râpé', qte: '', unite: 'g', pour: '' }] },
     { nom: 'Tacos poulet pané', ingr: [{ nom: 'Blanc de poulet', qte: 2.5, unite: 'kg', pour: 240 }, { nom: 'Feuilles de tortillas', qte: 1, unite: 'paquet', pour: 72 }] },
-    { nom: 'Mini burgers', ingr: [{ nom: 'Farine', qte: 3, unite: 'kg', pour: 160 }, { nom: 'Viande hachée', qte: 3.5, unite: 'kg', pour: 300 }, { nom: 'Fromage en tranches', qte: 1, unite: 'paquet', pour: 40 }] },
+    { nom: 'Mini burgers', ingr: [{ nom: 'Farine', qte: 6, unite: 'kg', pour: 305, fournees: [[3, 160], [3, 145]] }, { nom: 'Viande hachée', qte: 3.5, unite: 'kg', pour: 300 }, { nom: 'Fromage en tranches', qte: 1, unite: 'paquet', pour: 40 }] },
     { nom: 'Nems panés', ingr: [{ nom: 'Viande hachée', qte: 6, unite: 'kg', pour: 900 }, { nom: 'Feuilles de riz', qte: 1, unite: 'paquet', pour: 44 }] },
     { nom: 'Tortillas viande', ingr: [{ nom: 'Feuilles de tortillas', qte: 1, unite: 'paquet', pour: 36 }, { nom: 'Fromage râpé', qte: '', unite: 'g', pour: '' }] },
     { nom: 'Sauces', ingr: [] },
@@ -153,6 +153,7 @@ function Reglages({ cfg, onClose, onSave }) {
               <input className="inp" style={{ width: 74 }} inputMode="numeric" value={g.pour} onChange={x => maj(y => { y.elements[i].ingr[k].pour = x.target.value })} aria-label="Pour combien de pièces" />
               <button className="lnk" style={{ color: 'var(--bad)' }} onClick={() => maj(y => { y.elements[i].ingr.splice(k, 1) })} aria-label="Enlever">✕</button>
             </div>
+            <Fournees g={g} onAdd={(q, o) => maj(y => { const h = y.elements[i].ingr[k]; h.fournees = [...(h.fournees || (toNum(h.qte) && toNum(h.pour) ? [[toNum(h.qte), toNum(h.pour)]] : [])), [q, o]]; h.qte = h.fournees.reduce((s, f) => s + f[0], 0); h.pour = h.fournees.reduce((s, f) => s + f[1], 0) })} />
           </div>)}
           <button className="lnk" style={{ fontWeight: 800, color: 'var(--or)', marginTop: 8 }} onClick={() => maj(y => { y.elements[i].ingr.push({ nom: '', qte: 1, unite: 'kg', pour: 100 }) })}>+ Ce qu'on achète</button>
         </div>)}
@@ -162,4 +163,19 @@ function Reglages({ cfg, onClose, onSave }) {
       <button className="btn o" onClick={onClose}>Annuler</button>
     </Sheet>
   )
+}
+
+// Chaque fournée (« 3 kg de farine → 145 pains ») s'ajoute : le calcul utilise la moyenne de toutes les fournées
+function Fournees({ g, onAdd }) {
+  const [ouvert, setOuvert] = useState(false); const [q, setQ] = useState(''); const [o, setO] = useState('')
+  const f = g.fournees || []
+  return <div style={{ marginTop: 6 }}>
+    {f.length > 1 && <small className="muted" style={{ display: 'block' }}>Moyenne de {f.length} fournées : {f.map(([a, b]) => String(a).replace('.', ',') + ' ' + g.unite + ' → ' + b).join(' · ')}</small>}
+    {ouvert ? <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 6 }}>
+      <input className="inp" style={{ width: 74 }} inputMode="decimal" value={q} onChange={x => setQ(x.target.value)} placeholder={g.unite} aria-label="Quantité de la fournée" />
+      <span>→</span>
+      <input className="inp" style={{ width: 80 }} inputMode="numeric" value={o} onChange={x => setO(x.target.value)} placeholder="obtenu" aria-label="Obtenu" />
+      <button className="btn sm" style={{ width: 'auto', marginTop: 0, padding: '0 12px' }} disabled={!(toNum(q) > 0 && toNum(o) > 0)} onClick={() => { onAdd(toNum(q), toNum(o)); setQ(''); setO(''); setOuvert(false) }}>Ajouter</button>
+    </div> : <button className="lnk" style={{ fontWeight: 700, color: 'var(--or)' }} onClick={() => setOuvert(true)}>+ Nouvelle fournée</button>}
+  </div>
 }
