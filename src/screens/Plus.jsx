@@ -186,9 +186,10 @@ function Articles({ ed, setEd }) {
   const total = arts.reduce((s, a) => s + (toNum(a.qte) || 0) * (toInt(a.prix) || 0), 0)
   const maj = n => {
     const t = n.reduce((s, a) => s + (toNum(a.qte) || 0) * (toInt(a.prix) || 0), 0)
+    // le prix total suit toujours le détail, sauf s'il a été changé à la main (remise…)
     const ancien = arts.reduce((s, a) => s + (toNum(a.qte) || 0) * (toInt(a.prix) || 0), 0)
-    // le prix total suit le détail, sauf s'il a été changé à la main (remise…)
-    setEd({ ...ed, articles: n, ...(!toInt(ed.montant_total) || toInt(ed.montant_total) === ancien ? { montant_total: t ? String(t) : ed.montant_total } : {}) })
+    const manuel = ed.prixManuel ?? (!!ed.id && toInt(ed.montant_total) > 0 && toInt(ed.montant_total) !== ancien)  // précommande déjà enregistrée avec un autre prix
+    setEd({ ...ed, articles: n, prixManuel: manuel, ...(manuel ? {} : { montant_total: t ? String(t) : '' }) })
   }
   const set = (i, k, v) => maj(arts.map((a, j) => (j === i ? { ...a, [k]: v } : a)))
   return <>
@@ -236,9 +237,9 @@ function EvenementForm({ ed, setEd, onDone }) {
       <Articles ed={ed} setEd={setEd} />
       <label className="f" htmlFor="ev-desc">Autres détails (facultatif)</label>
       <textarea className="inp" id="ev-desc" rows={3} style={{ height: 'auto', paddingTop: 10 }} value={ed.description || ''} onChange={e => setEd({ ...ed, description: e.target.value })} placeholder="Produits, quantités…" />
-      {champ('montant_total', 'Prix total (FCFA)', { inputMode: 'numeric' })}
+      {champ('montant_total', 'Prix total (FCFA)', { inputMode: 'numeric', onChange: e => setEd({ ...ed, montant_total: e.target.value, prixManuel: true }) })}
       {(() => { const t = (ed.articles || []).reduce((s, a) => s + (toNum(a.qte) || 0) * (toInt(a.prix) || 0), 0); return t > 0 && t !== toInt(ed.montant_total)
-        ? <p className="muted" style={{ margin: '4px 0 0' }}>Le détail fait {F(t)}. <button className="lnk" style={{ fontWeight: 800, color: 'var(--or)' }} onClick={() => setEd({ ...ed, montant_total: String(t) })}>Mettre {F(t)}</button></p> : null })()}
+        ? <p className="muted" style={{ margin: '4px 0 0' }}>Le détail fait {F(t)}. <button className="lnk" style={{ fontWeight: 800, color: 'var(--or)' }} onClick={() => setEd({ ...ed, montant_total: String(t), prixManuel: false })}>Mettre {F(t)}</button></p> : null })()}
       <label className="f" htmlFor="ev-cond">Conditions, modalités, petits détails</label>
       <textarea className="inp" id="ev-cond" rows={3} style={{ height: 'auto', paddingTop: 10 }} value={ed.conditions || ''} onChange={e => setEd({ ...ed, conditions: e.target.value })} placeholder="ex. 50 % d'avance, solde à la livraison…" />
       {ed.id && <><label className="f">Statut</label><Chips options={Object.entries(STATUT_EV).map(([k, [l]]) => [k, l])} value={ed.statut} onChange={v => setEd({ ...ed, statut: v })} /></>}
