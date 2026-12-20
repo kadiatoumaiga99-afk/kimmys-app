@@ -12,7 +12,7 @@ import { partagerTexte } from '../export.js'
 export const DEFAUT = {
   elements: [
     { nom: 'Mini pizzas', ingr: [{ nom: 'Fromage râpé', qte: '', unite: 'g', pour: '' }] },
-    { nom: 'Tacos poulet pané', ingr: [{ nom: 'Blanc de poulet', qte: 4, unite: 'kg', pour: 450 }, { nom: 'Feuilles de tortillas', qte: 1, unite: 'paquet', pour: 72 }] },
+    { nom: 'Tacos poulet pané', ingr: [{ nom: 'Blanc de poulet', qte: 5, unite: 'kg', pour: 590, fournees: [[4, 450], [1, 140]] }, { nom: 'Feuilles de tortillas', qte: 1, unite: 'paquet', pour: 72 }] },
     { nom: 'Mini burgers', ingr: [{ nom: 'Farine', qte: 6, unite: 'kg', pour: 305, fournees: [[3, 160], [3, 145]] }, { nom: 'Viande hachée', qte: 4.5, unite: 'kg', pour: 400, fournees: [[3.5, 300], [1, 100]] }, { nom: 'Fromage en tranches', qte: 1, unite: 'paquet', pour: 40 }] },
     { nom: 'Nems panés', ingr: [{ nom: 'Viande hachée', qte: 6, unite: 'kg', pour: 900 }, { nom: 'Feuilles de riz', qte: 1, unite: 'paquet', pour: 44 }] },
     { nom: 'Tortillas viande', ingr: [{ nom: 'Feuilles de tortillas', qte: 1, unite: 'paquet', pour: 36 }, { nom: 'Viande hachée', qte: 2.5, unite: 'kg', pour: 250 }, { nom: 'Fromage râpé', qte: '', unite: 'g', pour: '' }] },
