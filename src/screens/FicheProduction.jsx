@@ -59,11 +59,11 @@ export const ajuster = (qte, r) => {
 }
 const ajusterPrix = (prix, r) => (toInt(prix) ? String(Math.round(toInt(prix) * r / 50) * 50) : prix)
 
-export default function FicheProduction({ e, autres, caisseEv, onClose, onDone }) {
+export default function FicheProduction({ e, autres, onClose, onDone }) {
   const { ref, toast, comptable } = useApp()
   const [f, setF] = useState(() => lire(e.fiche))
   const [jour, setJour] = useState(today())
-  const [paye, setPaye] = useState(caisseEv > 0 ? 'wave' : 'especes')
+  const paye = 'especes'
   const [copier, setCopier] = useState(false)
   const [source, setSource] = useState(null)  // fiche choisie pour la reprendre
   const [nbs, setNbs] = useState([])
@@ -161,8 +161,6 @@ export default function FicheProduction({ e, autres, caisseEv, onClose, onDone }
       {totalAchats > 0 && <div className="line" style={{ fontSize: 18 }}><span>Total des achats</span><b className="dn">{F(totalAchats)}</b></div>}
       {nouveaux.length > 0 && comptable && <div className="card" style={{ marginTop: 8, background: 'var(--or-soft)' }}>
         <b>{nouveaux.length} achat{nouveaux.length > 1 ? 's' : ''} ({F(nouveaux.reduce((s, a) => s + toInt(a.prix), 0))}) iront dans les dépenses de l'événement</b>
-        <label className="f">Payé avec</label>
-        <Chips options={[['wave', "Caisse de l'événement"], ['especes', 'Caisse de tous les jours']]} value={paye} onChange={setPaye} />
         <label className="f" htmlFor="fp-d">Date des achats</label>
         <input className="inp" id="fp-d" type="date" value={jour} max={today()} onChange={x => x.target.value && setJour(x.target.value)} />
       </div>}

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import api from '../api.js'
 import { useApp } from '../App.jsx'
-import { F, Ico, Top, Sheet, Chips, MOYENS, moyenNom, TYPES, toInt, today, heure, uuid, compresser, dateLongue, dateCourte, SOUS, EVT } from '../util.jsx'
+import { F, Ico, Top, Sheet, Chips, MOYENS, moyenNom, TYPES, toInt, today, heure, uuid, compresser, dateLongue, dateCourte, SOUS } from '../util.jsx'
 
 const decaler = (j, n) => new Date(new Date(j + 'T00:00:00Z').getTime() + n * 864e5).toISOString().slice(0, 10)
 // heure utilisée quand on ajoute une ligne sur un jour passé
@@ -22,7 +22,7 @@ export default function Caisse() {
   useEffect(() => {
     if (!admin) return
     Promise.all([api.soldes(), api.mouvements(jour), api.avances(jour), api.clotureDuJour(jour), api.mouvements(today().slice(0, 8) + '01'), api.profils(), api.ventes(today().slice(0, 8) + '01'), api.depenses(today().slice(0, 8) + '01'), api.evenements().catch(() => [])])
-      .then(([sol0, depuis0, av, clo, mois, pr, vm, dm, evs]) => { const sol = sol0.filter(s => s.moyen !== EVT), depuis = depuis0.filter(m => m.moyen !== EVT); setD({ evs, caisseEv: sol0.find(s => s.moyen === EVT)?.solde || 0, ventesMois: vm.filter(x => !x.annule_le).reduce((s, x) => s + x.total, 0), depMois: dm.filter(x => !x.annule_le && x.moyen !== EVT).reduce((s, x) => s + x.montant, 0), sol, depuis, mv: depuis.filter(m => m.date_heure.slice(0, 10) === jour), av, clo, epargneMois: mois.some(m => m.type === 'epargne' && !m.annule_le), pr }) })
+      .then(([sol0, depuis0, av, clo, mois, pr, vm, dm, evs]) => { const sol = sol0, depuis = depuis0; setD({ evs, ventesMois: vm.filter(x => !x.annule_le).reduce((s, x) => s + x.total, 0), depMois: dm.filter(x => !x.annule_le).reduce((s, x) => s + x.montant, 0), sol, depuis, mv: depuis.filter(m => m.date_heure.slice(0, 10) === jour), av, clo, epargneMois: mois.some(m => m.type === 'epargne' && !m.annule_le), pr }) })
       .catch(e => toast(e.message, true))
   }, [n, jour])
 
@@ -45,8 +45,6 @@ export default function Caisse() {
         <div>
           <div className="total"><small>Argent en caisse</small><div className="big">{d ? F(total) : '…'}</div>
             {d && <div className="moy" style={{ gridTemplateColumns: "1fr 1fr" }}><div><small>Sous-caisse (mis de côté)</small><b>{F(sousCaisse)}</b></div><div><small>Disponible</small><b>{F(total - sousCaisse)}</b></div></div>}</div>
-          {d && <button className="row" style={{ marginTop: 10 }} onClick={() => (location.hash = 'plus-evenements')}><div className="dot"><Ico n="cal" c="var(--or)" /></div>
-            <div className="t"><b>Caisse événements (à part)</b><small>Argent des précommandes, pas mélangé</small></div><span className="amt">{F(d.caisseEv)}</span></button>}
           <div className="daynav">
             <button aria-label="Jour précédent" onClick={() => { setD(null); setJour(decaler(jour, -1)) }}><Ico n="back" s={2.6} /></button>
             <label><b>{auj ? "Aujourd'hui" : dateLongue(new Date(jour + 'T12:00:00Z'))}</b><small>{auj ? dateLongue() : 'Touchez pour choisir une date'}</small>

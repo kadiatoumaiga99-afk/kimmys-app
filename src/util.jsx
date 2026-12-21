@@ -16,7 +16,7 @@ export const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-x
 
 // Une seule caisse, en espèces (demande de KIM, 01/12/2026). Les anciens moyens restent lisibles via moyenNom.
 export const MOYENS = [['especes', 'Caisse']]
-const TOUS_MOYENS = [['especes', 'Caisse'], ['orange_money', 'Orange Money'], ['wave', 'Caisse événements'], ['banque', 'Sous-caisse']]
+const TOUS_MOYENS = [['especes', 'Caisse'], ['orange_money', 'Orange Money'], ['wave', 'Caisse'], ['banque', 'Sous-caisse']]
 // La sous-caisse (argent mis de côté : salaires, grosses dépenses…) utilise le moyen « banque » en base
 export const SOUS = 'banque'
 // La caisse événements (argent des précommandes, à part de la caisse de tous les jours) utilise le moyen « wave » en base

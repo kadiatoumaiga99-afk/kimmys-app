@@ -30,7 +30,7 @@ export default function Accueil() {
   useEffect(() => {
     setJd(null)
     Promise.all([api.ventes(jour, decaler(jour, 1)), api.depenses(jour)])
-      .then(([v, dp]) => setJd({ v: v.filter(x => !x.annule_le), dp: dp.filter(x => !x.annule_le && x.date_jour === jour && x.moyen !== 'wave') }))
+      .then(([v, dp]) => setJd({ v: v.filter(x => !x.annule_le), dp: dp.filter(x => !x.annule_le && x.date_jour === jour) }))
       .catch(e => toast(e.message, true))
   }, [jour, n])
 
@@ -45,8 +45,7 @@ export default function Accueil() {
   const prec = d ? sum(d.vPrec.filter(v => new Date(v.created_at).getDate() <= jourN)) : 0
   const evol = prec && ventesMois ? Math.round((ventesMois / prec - 1) * 100) : null
   const alertes = d ? d.st.filter(s => s.alerte) : []
-  const totalCaisse = d ? sum(d.sol.filter(x => x.moyen !== 'wave'), 'solde') : 0  // la caisse événements est à part
-  const caisseEv = d ? (d.sol.find(x => x.moyen === 'wave')?.solde || 0) : 0
+  const totalCaisse = d ? sum(d.sol, 'solde') : 0
   const top = (() => {
     if (!d) return null
     const q = {}; d.vMois.forEach(v => v.vente_lignes.forEach(l => (q[l.produit_id] = (q[l.produit_id] || 0) + l.quantite)))
@@ -86,7 +85,7 @@ export default function Accueil() {
             <div className="kpi"><small>{admin ? 'Dépenses du jour' : 'Mes dépenses du jour'}</small><b>{F(depJour)}</b></div>
             {admin && <button className="kpi" style={{ textAlign: 'left' }} onClick={() => (location.hash = 'caisse')}><small>Caisse totale</small><b>{F(totalCaisse)}</b></button>}
             <div className="kpi"><small>Ventes du jour</small><b>{F(sum(vJour))}</b></div>
-            {admin && <button className="kpi" style={{ textAlign: 'left' }} onClick={() => (location.hash = 'caisse')}><small>Sous-caisse</small><b>{F(sousCaisse)}</b><small className="muted">Caisse événements à part : {F(caisseEv)}</small></button>}
+            {admin && <button className="kpi" style={{ textAlign: 'left' }} onClick={() => (location.hash = 'caisse')}><small>Sous-caisse</small><b>{F(sousCaisse)}</b></button>}
           </div>
         </div>
         <div>

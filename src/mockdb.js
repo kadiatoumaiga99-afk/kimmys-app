@@ -87,7 +87,7 @@ export async function creerVente({ vente, lignes, paiements }) {
   v.total = db.vente_lignes.filter(l => l.vente_id === v.id).reduce((s, l) => s + l.quantite * l.prix_unitaire, 0) - (v.remise || 0)
   for (const p of paiements) {
     db.vente_paiements.push({ id: ++seq, ...p, vente_id: vente.id })
-    db.caisse.push({ id: id(), date_heure: v.created_at, type: v.evenement_id ? 'acompte_evenement' : 'vente', moyen: v.evenement_id ? 'wave' : p.moyen, montant: p.montant, libelle: 'Vente ' + (v.client_nom || ''), vente_id: v.id, evenement_id: v.evenement_id, created_by: me.id })
+    db.caisse.push({ id: id(), date_heure: v.created_at, type: v.evenement_id ? 'acompte_evenement' : 'vente', moyen: p.moyen, montant: p.montant, libelle: 'Vente ' + (v.client_nom || ''), vente_id: v.id, evenement_id: v.evenement_id, created_by: me.id })
   }
 }
 export async function trouverClient(tel) { return wait(db.clients.find(c => c.telephone === (tel || '').replace(/\D/g, '')) || null) }

@@ -151,15 +151,13 @@ const VIDE_EV = { nom: '', client_nom: '', client_tel: '', date_evenement: '', h
 function Evenements() {
   const { toast } = useApp()
   const [ev, setEv] = useState(null); const [ed, setEd] = useState(null); const [vue, setVue] = useState(null); const [n, setN] = useState(0)
-  const [tout, setTout] = useState(false); const [caisseEv, setCaisseEv] = useState(null)
-  useEffect(() => { api.soldes().then(x => setCaisseEv(x.find(y => y.moyen === 'wave')?.solde || 0)).catch(() => {}) }, [n])
+  const [tout, setTout] = useState(false)
   useEffect(() => { api.evenements().then(x => { setEv(x); setVue(v => v && x.find(e => e.id === v.id)) }).catch(e => toast(e.message, true)) }, [n])
   const passe = e => e.statut === 'termine' || e.statut === 'annule' || (e.date_evenement && e.date_evenement < today())
   const liste = ev ? ev.filter(e => (tout ? passe(e) : !passe(e))).sort((a, b) => (a.date_evenement || '9').localeCompare(b.date_evenement || '9')) : []
   return (
     <section>
       <Top titre="Événements & précommandes" sous="Commandes prévues, avances, reçus" />
-      {caisseEv !== null && <div className="total" style={{ marginBottom: 12 }}><small>Caisse événements (à part de la caisse de tous les jours)</small><div className="big">{F(caisseEv)}</div></div>}
       <button className="big-btn" onClick={() => setEd({ ...VIDE_EV })}><span className="dot"><Ico n="plus" s={2.6} /></span><span><b>Nouvelle précommande</b><small>Mariage, baptême, commande pour la semaine prochaine…</small></span></button>
       <div className="tabs" style={{ marginTop: 12 }}><button className={'tab' + (!tout ? ' on' : '')} onClick={() => setTout(false)}>À venir</button><button className={'tab' + (tout ? ' on' : '')} onClick={() => setTout(true)}>Historique</button></div>
       <div className="list">
@@ -260,13 +258,12 @@ function EvenementForm({ ed, setEd, onDone }) {
 
 function FicheEvenement({ e, autres, onClose, onEdit, onChange }) {
   const { toast, comptable, ref } = useApp()
-  const [paies, setPaies] = useState([]); const [deps, setDeps] = useState([]); const [caisseEv, setCaisseEv] = useState(null); const [k, setK] = useState(0); const [modif, setModif] = useState(null); const [prendre, setPrendre] = useState(false); const [pm2, setPm2] = useState(''); const [motif2, setMotif2] = useState('')
+  const [paies, setPaies] = useState([]); const [deps, setDeps] = useState([]); const [k, setK] = useState(0); const [modif, setModif] = useState(null); const [prendre, setPrendre] = useState(false); const [pm2, setPm2] = useState(''); const [motif2, setMotif2] = useState('')
   const [fp, setFp] = useState(false)
   const [mt, setMt] = useState(''); const [ajout, setAjout] = useState(false); const [dep, setDep] = useState(false); const [busy, setBusy] = useState(false)
   useEffect(() => {
     api.paiementsEvenement(e.id).then(setPaies).catch(() => {})
     api.depensesEvenement(e.id).then(setDeps).catch(() => {})
-    api.caisseEvenement(e.id).then(setCaisseEv).catch(() => {})
   }, [k, e.id])
   const totalDeps = deps.reduce((s, x) => s + x.montant, 0)
   const cat = id => ref.categoriesDepense.find(c => c.id === id)?.nom || ''
@@ -280,7 +277,7 @@ function FicheEvenement({ e, autres, onClose, onEdit, onChange }) {
     setBusy(true)
     try {
       const m = toInt(mt)
-      await api.ajouterMouvements([{ type: 'acompte_evenement', moyen: 'wave', montant: m, libelle: (m >= e.reste_a_encaisser ? 'Solde ' : 'Avance ') + (e.client_nom || e.nom), evenement_id: e.id }])
+      await api.ajouterMouvements([{ type: 'acompte_evenement', moyen: 'especes', montant: m, libelle: (m >= e.reste_a_encaisser ? 'Solde événement – ' : 'Avance événement – ') + (e.client_nom || e.nom), evenement_id: e.id }])
       toast('Paiement enregistré'); setMt(''); setAjout(false); setK(x => x + 1); onChange()
     } catch (err) { toast(err.message, true) } finally { setBusy(false) }
   }
@@ -303,7 +300,6 @@ function FicheEvenement({ e, autres, onClose, onEdit, onChange }) {
         <div className="line" style={{ fontSize: 18 }}><span>Reste à payer</span><b style={{ color: e.reste_a_encaisser > 0 ? 'var(--or)' : 'var(--ok)' }}>{e.reste_a_encaisser > 0 ? F(e.reste_a_encaisser) : 'Soldé ✓'}</b></div>
         <div className="line"><span>Dépenses de l'événement</span><b className="dn">{F(totalDeps)}</b></div>
         <div className="line" style={{ fontSize: 17 }}><span>Bénéfice (prix − dépenses)</span><b className={e.montant_total - totalDeps >= 0 ? 'up' : 'dn'}>{F(e.montant_total - totalDeps)}</b></div>
-        {caisseEv !== null && <div className="line"><span>Reste dans la caisse de l'événement</span><b>{F(caisseEv)}</b></div>}
       </div>
       {paies.length > 0 && <><label className="f">Paiements reçus</label>
         {paies.map(p => <div key={p.id} className="row" style={{ marginTop: 6 }}>
@@ -312,7 +308,7 @@ function FicheEvenement({ e, autres, onClose, onEdit, onChange }) {
       <label className="f">Dépenses de l'événement</label>
       {!deps.length && <p className="muted" style={{ margin: 0 }}>Aucune dépense pour le moment.</p>}
       {deps.map(x => <button key={x.id} className="row" style={{ marginTop: 6 }} onClick={() => comptable && setModif(x)}>
-        <div className="t"><b>{x.libelle}</b><small>{dateCourte(x.date_jour)} · {cat(x.categorie_id)} · {x.moyen === 'wave' ? 'caisse événement' : x.avance_id ? 'avance' : 'caisse de tous les jours'}</small></div>
+        <div className="t"><b>{x.libelle}</b><small>{dateCourte(x.date_jour)} · {cat(x.categorie_id)} · {x.avance_id ? 'avance' : 'caisse'}</small></div>
         <span className="amt dn">−{F(x.montant)}</span></button>)}
       {ajout ? <div className="card" style={{ marginTop: 10 }}>
         <label className="f" htmlFor="pm">Montant reçu</label><input className="inp" id="pm" inputMode="numeric" value={mt} onChange={x => setMt(x.target.value)} placeholder={String(Math.max(0, e.reste_a_encaisser))} />
@@ -320,23 +316,8 @@ function FicheEvenement({ e, autres, onClose, onEdit, onChange }) {
         <p className="muted" style={{ margin: '6px 0 0' }}>Ensuite, touchez « Reçu » pour l'envoyer au client.</p>
       </div> : e.reste_a_encaisser > 0 && <button className="btn g" onClick={() => setAjout(true)}>+ Avance / paiement du client</button>}
       {comptable && <button className="btn o" onClick={() => setDep(true)}>+ Dépense pour cet événement</button>}
-      {comptable && caisseEv > 0 && (prendre ? <div className="card" style={{ marginTop: 10 }}>
-        <b>Prendre de l'argent de cette caisse pour le service</b>
-        <p className="muted" style={{ margin: '4px 0 0' }}>L'argent passe dans la caisse de tous les jours. Il ne compte pas dans les dépenses de l'événement. Disponible : {F(caisseEv)}.</p>
-        <label className="f" htmlFor="pr-m">Montant</label><input className="inp" id="pr-m" inputMode="numeric" value={pm2} onChange={x => setPm2(x.target.value)} />
-        <label className="f" htmlFor="pr-o">Pour quoi ?</label><input className="inp" id="pr-o" value={motif2} onChange={x => setMotif2(x.target.value)} placeholder="ex. achat gaz, salaires" />
-        <button className="btn" disabled={busy || !toInt(pm2) || toInt(pm2) > caisseEv} onClick={async () => {
-          setBusy(true)
-          try {
-            const m = toInt(pm2), lib = 'Pris de la caisse ' + (e.client_nom || e.nom) + (motif2.trim() ? ' : ' + motif2.trim() : '')
-            await api.ajouterMouvements([{ type: 'transfert', moyen: 'wave', montant: -m, libelle: lib, evenement_id: e.id }, { type: 'ajustement', moyen: 'especes', montant: m, libelle: lib }])
-            toast('Argent passé dans la caisse de tous les jours'); setPrendre(false); setPm2(''); setMotif2(''); setK(x => x + 1); onChange()
-          } catch (err) { toast(err.message, true) } finally { setBusy(false) }
-        }}>Passer {F(toInt(pm2))} dans la caisse</button>
-        <button className="btn o" onClick={() => setPrendre(false)}>Annuler</button>
-      </div> : <button className="btn o" onClick={() => setPrendre(true)}>Prendre de cette caisse pour le service</button>)}
       <button className="btn o" onClick={onEdit}>Modifier</button>
-      {fp && <FicheProduction e={e} autres={autres} caisseEv={caisseEv || 0} onClose={() => setFp(false)} onDone={() => { setK(x => x + 1); onChange() }} />}
+      {fp && <FicheProduction e={e} autres={autres} onClose={() => setFp(false)} onDone={() => { setK(x => x + 1); onChange() }} />}
       {dep && <DepenseSheet evenementId={e.id} onClose={() => setDep(false)} onDone={() => { setK(x => x + 1); onChange() }} />}
       {modif && <DepenseSheet initial={modif} onClose={() => setModif(null)} onDone={() => { setK(x => x + 1); onChange() }} />}
     </Sheet>
